@@ -54,7 +54,8 @@ without taking damage in the command deck earns Steady Nerve.
 
 Open with `?devtest=1` for verification shortcuts (not part of play):
 F6 clears the current section's foes, F7 jumps to the next section,
-F8 weakens the boss to 1 HP, F9 defeats the player (tests game-over).
+F8 weakens the boss to 1 HP, F9 defeats the player (tests game-over),
+F10 forces a heavy chop (tests the video contact frame).
 
 ## Project layout
 
@@ -100,10 +101,12 @@ public/assets/atlas/  approved runtime video atlases (if accepted; else procedur
 
 ## Art and audio provenance
 
-- Fighter/scenery/prop art: original procedural canvas textures (`src/art/`).
-- Guan Yu master reference + idle/walk/attack motion clips: generated with the
-  project's existing image/video subscriptions (see `assets-source/provenance-*.json`
-  for provider, model, prompt, settings, and verdicts). Only accepted,
-  keyed, and packed atlases under `public/assets/atlas/` ship at runtime.
+- Guan Yu hero frames (idle, walk, heavy-chop phases): video-derived from the
+  project's image/video subscriptions — `assets-source/guan-yu-master.png`,
+  Grok `grok-imagine-video-1.5` clips, packed atlases, reproducible build in
+  `assets-source/build_runtime_atlas.py` → `public/assets/atlas/gy-video.png`
+  (see `assets-source/provenance-*.json` for providers, models, prompts,
+  settings, and accepted caveats). All other fighters, scenery, props, and FX:
+  original procedural canvas textures (`src/art/`).
 - Music and SFX: 100% synthesized in code (`src/audio/audio.ts`). No samples,
   no licensed material.

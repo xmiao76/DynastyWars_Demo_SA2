@@ -5,4 +5,8 @@ dist/
 assets-source/videos/
 assets-source/frames-*/
 assets-source/keyed-*/
+# Packed full-size atlas PNGs are intermediates (multi-MB); the packed
+# atlas.json/animation.json, contact sheets, master art, provenance records,
+# and the small runtime strip in public/assets/atlas/ stay in git.
+assets-source/atlas/*/atlas.png
 *.mp4

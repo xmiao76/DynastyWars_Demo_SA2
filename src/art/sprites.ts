@@ -163,9 +163,13 @@ function shade(hex: string, amt: number): string {
 type FrameDef = { key: string; pose: Partial<Pose>; opts?: { beardLong?: boolean; bladeLen?: number; noWeapon?: boolean; bow?: boolean } };
 
 // Guan Yu frame set: idle, walk, dash, air, attacks, grapple, reactions.
+// atk3s/atk3w/atk3r are procedural placeholders for the heavy chop phases;
+// accepted video atlases override them (and idle/walk) in place.
 const GUANYU_FRAMES: FrameDef[] = [
   { key: 'idle0', pose: { legL: 0.08, legR: -0.08, weaponAngle: -0.55 } },
   { key: 'idle1', pose: { legL: 0.1, legR: -0.1, crouch: 1.5, weaponAngle: -0.5 } },
+  { key: 'atk3s', pose: { legL: 0.2, legR: -0.2, lean: 2, armF: 0.6, weaponAngle: -0.6 } },
+  { key: 'atk3w', pose: { legL: 0.25, legR: -0.3, lean: -3, armF: 2.2, weaponAngle: -1.9, weaponLift: -6 } },
   { key: 'walk0', pose: { legL: 0.5, legR: -0.5, lean: 2, armF: 0.4, weaponAngle: -0.45 } },
   { key: 'walk1', pose: { legL: 0.15, legR: -0.15, lean: 2, crouch: 2, weaponAngle: -0.5 } },
   { key: 'walk2', pose: { legL: -0.5, legR: 0.5, lean: 2, armF: 0.15, weaponAngle: -0.55 } },
@@ -179,8 +183,9 @@ const GUANYU_FRAMES: FrameDef[] = [
   { key: 'atk1', pose: { legL: 0.45, legR: -0.4, lean: 6, crouch: 3, armF: 1.1, weaponAngle: -0.1, weaponLift: 4 } },
   // rising: upward sweep
   { key: 'atk2', pose: { legL: 0.2, legR: -0.5, lean: -4, armF: 2.4, weaponAngle: -2.2, weaponLift: -10 } },
-  // heavy: overhead chop
+  // heavy: overhead chop (contact frame; s/w/r phase the ready/raise/recover)
   { key: 'atk3', pose: { legL: 0.5, legR: -0.45, lean: 10, crouch: 5, armF: 2.9, weaponAngle: 1.35 } },
+  { key: 'atk3r', pose: { legL: 0.4, legR: -0.35, lean: 6, crouch: 3, armF: 1.8, weaponAngle: 0.4 } },
   { key: 'dashAtk', pose: { legL: 0.6, legR: -0.6, lean: 11, crouch: 4, armF: 1.4, weaponAngle: 0.0 } },
   { key: 'airAtk0', pose: { legL: 0.5, legR: 0.2, armF: 2.6, weaponAngle: 1.1 } },
   { key: 'airAtk1', pose: { legL: 0.55, legR: -0.2, lean: 6, armF: 1.2, weaponAngle: -0.05 } },

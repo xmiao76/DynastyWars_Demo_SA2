@@ -31,19 +31,27 @@ Screenshots: `evidence/title.png`, `ready.png`, `fight.png`, `air.png`,
 4. Remix: `sectionsForRun` unit test proves same-seed determinism and
    cross-seed variation; decks 2–5 carry the · 谋 marker in-game.
 
-## Art/animation pipeline (M1 proof)
+## Art/animation pipeline (M1 proof — PASSING)
 
 - Master Guan Yu reference: `assets-source/guan-yu-master.png` (image model,
   see `assets-source/provenance-idle.json`).
-- Idle video: Grok `grok-imagine-video-1.5`, 2 s, decoded to
-  `assets-source/frames-idle/` (12 frames).
-- Walk / attack videos + packed atlases: see `assets-source/provenance-walk.json`,
-  `provenance-attack.json`; runtime override in `src/art/videoAtlas.ts` when
-  accepted; otherwise the procedural set ships.
-- M1 acceptance bar: at game size, idle → walk → approach → strike → idle
-  against a damageable target, facing both directions, over light and dark
-  decks, with contact frame matched to the damage tick. Status recorded in
-  the PR description with the contact-sheet/screenshot evidence.
+- Motion clips: Grok `grok-imagine-video-1.5` idle / walk / attack (2 s each),
+  decoded and verified (`provenance-idle/walk/attack.json`, 3/3 attempts used
+  per action; walk blade-tip edge touch and attack apex headroom graze
+  documented as accepted caveats).
+- Packed transparent atlases: `assets-source/atlas/{idle,walk,attack}/`
+  (chroma key, fixed 528×560 canvases, shared ground-y 551, contact sheets
+  verified: no magenta spill, identity consistent).
+- Runtime: `assets-source/build_runtime_atlas.py` selects representative frames
+  into `public/assets/atlas/gy-video.png` (10 cells, 745 KB, ships in `dist/`);
+  `src/art/videoAtlas.ts` overrides the procedural gy-idle/walk/heavy-contact
+  textures in place (same keys, ground line, hit timing). Missing file →
+  procedural fallback, zero console errors.
+- `node evidence/browser-m1.mjs`: idle → walk → approach → strike → idle at
+  game size, facing both directions, on light (prow) and dark (burning) decks;
+  video atlas live, jab contact matched (foe 36→24, score), heavy video
+  contact frame `gy-atk3` snapped mid-active with defeat (0/36, Combo 2);
+  **0 console errors**. Shots: `evidence/m1/` + `m1-proof.json`.
 
 ## Known limitations (stated honestly)
 

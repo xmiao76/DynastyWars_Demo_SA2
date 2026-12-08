@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { ensureSprites, frameKey } from '../art/sprites';
+import { loadVideoAtlas } from '../art/videoAtlas';
 import { CHAIN_ORDER, CLEAVE_HP_COST, ENEMY_BODY, PLAYER_MOVES, type PlayerMoveId } from '../sim/attacks';
 import { bossChain, bossRegisterHit, freshBossFlags, updateEnemyAI, type AIContext, type BossFlags } from '../sim/ai';
 import { ARCADE_SECTIONS, countOpponents, sectionsForRun, type PropSpec, type SectionSpec } from '../sim/encounters';
@@ -102,6 +103,8 @@ export class GameScene extends Phaser.Scene {
   create(): void {
     resetFighterIds();
     ensureSprites(this);
+    // Video-derived Guan Yu frames override the procedural set when accepted.
+    loadVideoAtlas(this);
     this.cameras.main.setBounds(0, 0, 9200, VIEW_H);
     this.buildHud();
     this.buildOverlay();
@@ -240,6 +243,10 @@ export class GameScene extends Phaser.Scene {
     this.facing = 1;
     this.waveIndex = 0; this.waveTick = 0;
     this.spawnedFlags = sec.waves.map(() => false);
+    // Wave/hazard one-shot flags live on shared section data: reset them so
+    // retries, continues, and section jumps replay cleanly.
+    for (const w of sec.waves) for (const s of w.spawns) delete (s as { done?: boolean }).done;
+    for (const hz of sec.hazards) delete (hz as { warned?: boolean }).warned;
     this.sectionTick = 0;
     this.introTick = 110;
     this.goShown = false; this.exitOpen = false;
@@ -394,8 +401,16 @@ export class GameScene extends Phaser.Scene {
     if (f.state === 'attack' && f.move) {
       const id = f.move.id;
       if (p === 'gy') {
+        // Heavy chop phases through the video-derived frames when present
+        // (procedural placeholders otherwise): ready → raise → contact → recover.
+        if (id === 'heavy' && f.move) {
+          const su = f.move.startup;
+          const au = f.move.active;
+          const phase = f.t < su / 2 ? 'atk3s' : f.t < su ? 'atk3w' : f.t < su + au ? 'atk3' : 'atk3r';
+          return frameKey('gy', phase);
+        }
         const map: Record<string, string> = {
-          jab: 'atk0', slash: 'atk1', rising: 'atk2', heavy: 'atk3', dashAtk: 'dashAtk',
+          jab: 'atk0', slash: 'atk1', rising: 'atk2', dashAtk: 'dashAtk',
           jumpChop: 'airAtk0', jumpSlash: 'airAtk1', cleave: 'cleave', pummel: 'atk0', throw: 'throw',
         };
         return frameKey('gy', map[id] ?? 'atk0');
@@ -480,6 +495,11 @@ export class GameScene extends Phaser.Scene {
       if (Phaser.Input.Keyboard.JustDown(F9) && this.player.alive) {
         this.player.takeHit(99999, 0, 0, false, this.player.x + 10, this.tickEvents);
         if (!this.player.alive) { this.player.state = 'dead'; this.player.t = 0; }
+      }
+      const F10 = kb.addKey('F10');
+      if (Phaser.Input.Keyboard.JustDown(F10) && this.player.alive && !this.player.busy) {
+        this.player.startAttack(PLAYER_MOVES.heavy);
+        audio.swing();
       }
     }
     if (just(this.keys.P) || just(this.keys.ESC)) {
@@ -806,10 +826,13 @@ export class GameScene extends Phaser.Scene {
     if (jDown) {
       // Grab check first: vulnerable soldier in range.
       const v = this.grabCandidate();
-      if (v && mv.x !== 0) { this.startGrab(v); return; }
       if (v) { this.startGrab(v); return; }
-      // Dash attack during dash.
-      // (dash state transitions below; attack from dash handled in dash case)
+      // Dash attack when striking out of a dash.
+      if (p.state === 'dash') {
+        p.startAttack(PLAYER_MOVES.dashAtk);
+        audio.swing();
+        return;
+      }
       p.startAttack(PLAYER_MOVES.jab);
       audio.swing();
       return;
