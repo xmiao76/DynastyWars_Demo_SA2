@@ -87,6 +87,14 @@ try {
   }
   await page.waitForTimeout(600);
   report.shots.afterJabs = await snap('after-jabs');
+
+  // Corpse persistence check (issue #6 follow-up): stop fighting and wait
+  // well past any reasonable corpse linger (headless game time runs slower
+  // than wall time, so wait generously). Buggy: defeated soldiers remain
+  // visible, floating in their fall pose, indefinitely. Fixed: corpses
+  // settle to the deck and disappear.
+  await page.waitForTimeout(14000);
+  report.shots.corpseLate = await snap('corpse-late');
 } catch (e) {
   report.fatal = String(e?.message ?? e);
 } finally {
