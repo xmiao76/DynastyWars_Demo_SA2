@@ -137,20 +137,14 @@ def render_cell(src: Image.Image, fit: str, target: float, rock_deg: float, bob:
         rb = rot.getbbox()
         if rb:
             rot = rot.crop(rb)
-        # Wide masters (e.g. the spearman, whose spear makes the piece wider
-        # than tall) rotate taller than the cell and would be clipped by the
-        # cell crop, losing most of the body. For those, fall the other way
-        # (body horizontal mid-cell) and scale to fit below.
-        if rot.height > BASE_Y or rot.width > CELL - 8:
-            alt = piece.rotate(84, resample=Image.BICUBIC, expand=True)
-            ab = alt.getbbox()
-            if ab:
-                alt = alt.crop(ab)
-            rot = alt
-        fit = min(1.0, (CELL - 8) / rot.width, BASE_Y / rot.height)
-        if fit < 1.0:
-            rot = rot.resize((max(1, round(rot.width * fit)),
-                              max(1, round(rot.height * fit))), Image.LANCZOS)
+        # Wide masters (spearman: the spear spans the full frame) rotate to a
+        # piece taller than the cell; pasting it bottom-aligned at BASE_Y
+        # cropped the body out, leaving only a floating spear fragment.
+        # Scale the fallen body to fit the cell instead.
+        fit_w, fit_h = CELL - 8, BASE_Y - 4
+        if rot.width > fit_w or rot.height > fit_h:
+            s = min(fit_w / rot.width, fit_h / rot.height)
+            rot = rot.resize((max(1, round(rot.width * s)), max(1, round(rot.height * s))), Image.LANCZOS)
         tmp = Image.new("RGBA", (CELL * 3, CELL * 3), (0, 0, 0, 0))
         tmp.paste(rot, (CELL + (CELL - rot.width) // 2, CELL + BASE_Y - rot.height), rot)
         return tmp.crop((CELL, CELL, CELL * 2, CELL * 2))

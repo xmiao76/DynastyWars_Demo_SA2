@@ -10,7 +10,7 @@ import { emberSpritesActive, loadEmberSprites } from '../art/emberSprites';
 import { CHAIN_ORDER, CLEAVE_HP_COST, ENEMY_BODY, PLAYER_MOVES, type PlayerMoveId } from '../sim/attacks';
 import { bossChain, bossRegisterHit, freshBossFlags, updateEnemyAI, type AIContext, type BossFlags } from '../sim/ai';
 import { ARCADE_SECTIONS, countOpponents, sectionsForRun, type PropSpec, type SectionSpec } from '../sim/encounters';
-import { Fighter, HIT_RECOVERY_TICKS, WAKE_INVULN_TICKS, WAKE_RECOVERY_TICKS, resetFighterIds, testStrike, testThrownBody, type FighterKind, type SimEvent } from '../sim/fighter';
+import { CORPSE_FADE_TICKS, CORPSE_LINGER_TICKS, Fighter, HIT_RECOVERY_TICKS, WAKE_INVULN_TICKS, WAKE_RECOVERY_TICKS, resetFighterIds, testStrike, testThrownBody, type SimEvent } from '../sim/fighter';
 import { freshRun, loadBest, loadMedals, makeCheckpoint, rankFor, rollbackTo, saveBest, saveMedals, type Checkpoint, type RunStats } from '../sim/run';
 
 type Mode = 'arcade' | 'remix';
@@ -23,18 +23,17 @@ interface FloatText { obj: Phaser.GameObjects.Text; ttl: number }
 const VIEW_W = 960;
 const VIEW_H = 540;
 
-/** Ticks a corpse rests on deck before fading out (visual only; sim state
- *  stays 'dead'). Fighter.t counts ticks since death for dead fighters. */
-const CORPSE_LINGER_TICKS = 150;
-const CORPSE_FADE_TICKS = 30;
-/** Extra downward draw offset for enemy down/dead poses on the ember strip:
- *  those cells are mid-fall poses whose body mass sits above the feet
- *  baseline, so at z=0 they read as hovering over their shadow. Values are
- *  the measured body-mass gap to baseline in each cell (game px at the
- *  loader's canvas scale; boss cells use the larger hero canvas). The
- *  procedural lying pose already rests on the ground line, hence ember-only. */
-const DOWN_POSE_DROP = 17;
-const DOWN_POSE_DROP_BY_KIND: Partial<Record<FighterKind, number>> = { boss: 30 };
+/** Extra downward offset for lying (down/dead/thrown) sprites, per kind.
+ *  The baked ember lying cells are mid-fall poses whose body mass sits
+ *  above the feet baseline (measured gaps ~12-31 game px by kind), so at
+ *  z=0 they read as hovering over their shadow. Dropping by roughly that
+ *  gap grounds the body on its shadow (weapon/feet tips may dip a few px
+ *  into the deck). Ember-only: the procedural lying pose already rests on
+ *  the ground line. (Conflict resolution with PR #9, which measured the
+ *  same gaps and gated its drop the same way.) */
+const LYING_DROP_PX: Record<Fighter['kind'], number> = {
+  player: 20, sword: 12, spear: 12, archer: 12, brute: 10, boss: 24,
+};
 
 export class GameScene extends Phaser.Scene {
   private mode: Mode = 'arcade';
@@ -807,12 +806,21 @@ export class GameScene extends Phaser.Scene {
         // Corpses still tick physics: flash decays (no permanent red tint)
         // and a fighter defeated mid-air falls to the deck instead of
         // hovering forever. Dead is terminal — physics never revives it.
-        if (f.state === 'dead') this.updateFighterPhysics(f, sec, simEvents);
+        // Run it for every dead fighter regardless of state label, so a
+        // corpse can never be stranded airborne by a state-string mismatch.
+        this.updateFighterPhysics(f, sec, simEvents);
         continue;
       }
       updateEnemyAI(f, ctx, 1, this.bossFlags);
       this.updateFighterPhysics(f, sec, simEvents);
     }
+    // Corpse cleanup: enemy corpses fade after a short linger, then are
+    // removed entirely instead of lying on the deck for the whole section.
+    // (The boss corpse stays for the victory screen.)
+    for (const f of this.foes) {
+      if (f.corpseExpired && f.kind !== 'boss') this.destroyFighterView(f);
+    }
+    this.foes = this.foes.filter((f) => !(f.corpseExpired && f.kind !== 'boss'));
     this.updateFighterPhysics(p, sec, simEvents);
 
     // --- strikes ---
@@ -1797,23 +1805,24 @@ export class GameScene extends Phaser.Scene {
       const spr = this.views.get(f.id);
       const sh = this.shadows.get(f.id);
       if (!spr || !sh) continue;
-      // Corpse despawn: rest a while, fade out, then remove the view so
-      // defeated soldiers actually disappear instead of floating in their
-      // fall pose for the whole section.
-      if (!f.alive && f.t >= CORPSE_LINGER_TICKS + CORPSE_FADE_TICKS) {
-        this.destroyFighterView(f);
-        continue;
-      }
-      const corpseFade = f.alive ? 1
-        : Math.max(0, 1 - Math.max(0, f.t - CORPSE_LINGER_TICKS) / CORPSE_FADE_TICKS);
-      const poseDrop = !f.isPlayer && emberSpritesActive() && (f.state === 'down' || f.state === 'dead')
-        ? (DOWN_POSE_DROP_BY_KIND[f.kind] ?? DOWN_POSE_DROP) : 0;
       spr.setTexture(this.frameFor(f));
       spr.setFlipX(f.facing < 0);
+      // Lying poses (incl. corpses) rest their bulk above the ground line
+      // on the ember strip; drop them onto their shadow. Ember-only (see
+      // LYING_DROP_PX). Corpse fade/removal is sim-driven via deadTicks
+      // (sweep in simTick), so defeated soldiers actually disappear
+      // instead of floating in their fall pose for the whole section.
+      const lying = f.state === 'down' || f.state === 'dead' || f.state === 'thrown';
+      const poseDrop = lying && emberSpritesActive() ? LYING_DROP_PX[f.kind] : 0;
       spr.setPosition(f.x, f.y - 60 - f.z + poseDrop);
-      spr.setAlpha((f.invuln > 0 && f.alive && this.tick % 8 < 4 ? 0.5 : 1) * corpseFade);
+      let alpha = f.invuln > 0 && f.alive && this.tick % 8 < 4 ? 0.5 : 1;
+      if (!f.alive && !f.isPlayer && f.kind !== 'boss') {
+        const remain = CORPSE_LINGER_TICKS + CORPSE_FADE_TICKS - f.deadTicks;
+        alpha = Math.max(0, Math.min(1, remain / CORPSE_FADE_TICKS));
+      }
+      spr.setAlpha(alpha);
+      sh.setAlpha(alpha);
       spr.setTint(f.flash > 0 ? 0xff6666 : 0xffffff);
-      sh.setAlpha(corpseFade);
       sh.setPosition(f.x, f.y + 2);
       sh.setScale(0.9 - Math.min(0.4, f.z / 300), 0.9 - Math.min(0.4, f.z / 300));
       spr.setDepth(f.y + (f.z > 0 ? 50 : 0));

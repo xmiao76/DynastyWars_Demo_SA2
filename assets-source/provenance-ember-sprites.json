@@ -178,5 +178,5 @@
     "provider_api": "image_generate (gpt-image-2)",
     "source": "assets-source/fleet-backdrop-ember.png"
   },
-  "strip_bytes": 3486348
+  "strip_bytes": 3487325
 }
