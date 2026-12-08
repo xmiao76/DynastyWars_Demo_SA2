@@ -1,0 +1,8 @@
+node_modules/
+dist/
+# Bulky generated media intermediates (regenerable). Keep master art,
+# provenance records, packed atlases, and contact sheets in git.
+assets-source/videos/
+assets-source/frames-*/
+assets-source/keyed-*/
+*.mp4
