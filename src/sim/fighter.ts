@@ -17,6 +17,10 @@ export const HIT_RECOVERY_TICKS = 16;
 export const WAKE_RECOVERY_TICKS = 20;
 /** Post-wake invulnerability granted to the player only. */
 export const WAKE_INVULN_TICKS = 50;
+/** Ticks an enemy corpse rests on the deck before it starts to fade. */
+export const CORPSE_LINGER_TICKS = 150;
+/** Ticks an enemy corpse fades out before it is removed. */
+export const CORPSE_FADE_TICKS = 45;
 
 export interface SimEvent {
   type:
@@ -72,6 +76,8 @@ export class Fighter {
   wantDash = false;
   // downed wake protection
   downTicks = 0;
+  // ticks spent dead (drives corpse fade/removal for enemies)
+  deadTicks = 0;
 
   constructor(kind: FighterKind, x: number, y: number) {
     this.kind = kind;
@@ -95,6 +101,10 @@ export class Fighter {
   get vulnerable(): boolean {
     return this.alive && this.state !== 'down' && this.state !== 'wake'
       && this.state !== 'held' && this.invuln <= 0;
+  }
+  /** Enemy corpse has lingered and faded out; the scene removes its view. */
+  get corpseExpired(): boolean {
+    return !this.alive && this.deadTicks >= CORPSE_LINGER_TICKS + CORPSE_FADE_TICKS;
   }
 
   /** Begin an attack instance. */
@@ -153,6 +163,7 @@ export class Fighter {
       this.dead = true;
       this.state = 'dead';
       this.t = 0;
+      this.deadTicks = 0;
       this.move = null;
       this.airMove = null;
       this.thrownBy = null;
@@ -203,7 +214,7 @@ export class Fighter {
     // busy), so without this enemies stayed in hit forever, or in wake
     // forever — wake is invulnerable, leaving an unhittable statue.
     // Hit recovery additionally waits for landing so nobody acts mid-air.
-    if (!this.alive) return;
+    if (!this.alive) { this.deadTicks++; return; }
     if (this.state === 'hit' && this.t >= HIT_RECOVERY_TICKS && this.z <= 0) {
       this.state = 'idle';
       this.t = 0;

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHAIN_ORDER, CLEAVE_HP_COST, ENEMY_MOVES, PLAYER_MOVES } from '../sim/attacks';
 import { freshBossFlags } from '../sim/ai';
 import { ARCADE_SECTIONS, countOpponents, remixWaves, sectionsForRun } from '../sim/encounters';
-import { Fighter, testStrike, type SimEvent } from '../sim/fighter';
+import { CORPSE_FADE_TICKS, CORPSE_LINGER_TICKS, Fighter, testStrike, type SimEvent } from '../sim/fighter';
 import { freshRun, makeCheckpoint, rankFor, rollbackTo } from '../sim/run';
 
 describe('combat: one hit per target per attack instance', () => {
@@ -155,6 +155,35 @@ describe('state recovery: hit and wake must exit (issue #6 stuck soldiers)', () 
     expect(v.state).toBe('down');
     expect(v.heldBy).toBeNull();
     expect(p.holdTarget).toBeNull();
+  });
+
+  it('corpse ages out: deadTicks drives corpseExpired after linger + fade (issue #6 follow-up)', () => {
+    const v = new Fighter('spear', 50, 0);
+    const events: SimEvent[] = [];
+    v.takeHit(9999, 0, 0, false, 0, events);
+    expect(v.alive).toBe(false);
+    expect(v.state).toBe('dead');
+    expect(v.corpseExpired).toBe(false);
+    for (let i = 0; i < CORPSE_LINGER_TICKS + CORPSE_FADE_TICKS - 1; i++) v.tickTimers();
+    expect(v.corpseExpired).toBe(false); // still fading, not yet removable
+    v.tickTimers();
+    expect(v.corpseExpired).toBe(true); // scene now removes the corpse view
+    expect(v.state).toBe('dead'); // ageing never revives it
+  });
+
+  it('death mid-air keeps z/vz so scene gravity lands the corpse instead of freezing it airborne', () => {
+    const v = new Fighter('sword', 50, 0);
+    v.z = 60; v.vz = 3.2; // launched, then defeated before landing
+    const events: SimEvent[] = [];
+    v.takeHit(9999, 0, 0, false, 0, events);
+    expect(v.alive).toBe(false);
+    expect(v.z).toBe(60);
+    expect(v.vz).toBe(3.2);
+    // tickTimers only ages the corpse; it must not reset height or revive.
+    v.tickTimers();
+    expect(v.z).toBe(60);
+    expect(v.vz).toBe(3.2);
+    expect(v.deadTicks).toBe(1);
   });
 
   it('death of a holder releases the held victim', () => {

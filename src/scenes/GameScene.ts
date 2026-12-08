@@ -10,7 +10,7 @@ import { loadEmberSprites } from '../art/emberSprites';
 import { CHAIN_ORDER, CLEAVE_HP_COST, ENEMY_BODY, PLAYER_MOVES, type PlayerMoveId } from '../sim/attacks';
 import { bossChain, bossRegisterHit, freshBossFlags, updateEnemyAI, type AIContext, type BossFlags } from '../sim/ai';
 import { ARCADE_SECTIONS, countOpponents, sectionsForRun, type PropSpec, type SectionSpec } from '../sim/encounters';
-import { Fighter, HIT_RECOVERY_TICKS, WAKE_INVULN_TICKS, WAKE_RECOVERY_TICKS, resetFighterIds, testStrike, testThrownBody, type SimEvent } from '../sim/fighter';
+import { CORPSE_FADE_TICKS, CORPSE_LINGER_TICKS, Fighter, HIT_RECOVERY_TICKS, WAKE_INVULN_TICKS, WAKE_RECOVERY_TICKS, resetFighterIds, testStrike, testThrownBody, type SimEvent } from '../sim/fighter';
 import { freshRun, loadBest, loadMedals, makeCheckpoint, rankFor, rollbackTo, saveBest, saveMedals, type Checkpoint, type RunStats } from '../sim/run';
 
 type Mode = 'arcade' | 'remix';
@@ -22,6 +22,15 @@ interface FloatText { obj: Phaser.GameObjects.Text; ttl: number }
 
 const VIEW_W = 960;
 const VIEW_H = 540;
+
+/** Extra downward offset for lying (down/dead/thrown) sprites, per kind.
+ *  The baked lying cells rest their bounding box on the ground line, but the
+ *  body's bulk (back/torso) ends well above the box bottom, so corpses
+ *  visually hover over their shadows. Dropping by roughly that gap grounds
+ *  the body on its shadow (weapon/feet tips may dip a few px into the deck). */
+const LYING_DROP_PX: Record<Fighter['kind'], number> = {
+  player: 20, sword: 12, spear: 12, archer: 12, brute: 10, boss: 24,
+};
 
 export class GameScene extends Phaser.Scene {
   private mode: Mode = 'arcade';
@@ -794,12 +803,21 @@ export class GameScene extends Phaser.Scene {
         // Corpses still tick physics: flash decays (no permanent red tint)
         // and a fighter defeated mid-air falls to the deck instead of
         // hovering forever. Dead is terminal — physics never revives it.
-        if (f.state === 'dead') this.updateFighterPhysics(f, sec, simEvents);
+        // Run it for every dead fighter regardless of state label, so a
+        // corpse can never be stranded airborne by a state-string mismatch.
+        this.updateFighterPhysics(f, sec, simEvents);
         continue;
       }
       updateEnemyAI(f, ctx, 1, this.bossFlags);
       this.updateFighterPhysics(f, sec, simEvents);
     }
+    // Corpse cleanup: enemy corpses fade after a short linger, then are
+    // removed entirely instead of lying on the deck for the whole section.
+    // (The boss corpse stays for the victory screen.)
+    for (const f of this.foes) {
+      if (f.corpseExpired && f.kind !== 'boss') this.destroyFighterView(f);
+    }
+    this.foes = this.foes.filter((f) => !(f.corpseExpired && f.kind !== 'boss'));
     this.updateFighterPhysics(p, sec, simEvents);
 
     // --- strikes ---
@@ -1786,8 +1804,17 @@ export class GameScene extends Phaser.Scene {
       if (!spr || !sh) continue;
       spr.setTexture(this.frameFor(f));
       spr.setFlipX(f.facing < 0);
-      spr.setPosition(f.x, f.y - 60 - f.z);
-      spr.setAlpha(f.invuln > 0 && f.alive && this.tick % 8 < 4 ? 0.5 : 1);
+      const lying = f.state === 'down' || f.state === 'dead' || f.state === 'thrown';
+      spr.setPosition(f.x, f.y - 60 - f.z + (lying ? LYING_DROP_PX[f.kind] : 0));
+      let alpha = f.invuln > 0 && f.alive && this.tick % 8 < 4 ? 0.5 : 1;
+      if (!f.alive && !f.isPlayer && f.kind !== 'boss') {
+        // Fade enemy corpses out over the last CORPSE_FADE_TICKS of their
+        // linger; the sweep in simTick removes them when fully faded.
+        const remain = CORPSE_LINGER_TICKS + CORPSE_FADE_TICKS - f.deadTicks;
+        alpha = Math.max(0, Math.min(1, remain / CORPSE_FADE_TICKS));
+      }
+      spr.setAlpha(alpha);
+      sh.setAlpha(alpha);
       spr.setTint(f.flash > 0 ? 0xff6666 : 0xffffff);
       sh.setPosition(f.x, f.y + 2);
       sh.setScale(0.9 - Math.min(0.4, f.z / 300), 0.9 - Math.min(0.4, f.z / 300));
