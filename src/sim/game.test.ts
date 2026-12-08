@@ -92,6 +92,87 @@ describe('brute armor: light strikes absorbed during windup', () => {
   });
 });
 
+describe('state recovery: hit and wake must exit (issue #6 stuck soldiers)', () => {
+  it('enemy in hit recovers to idle after its flinch ticks and can be hit again', () => {
+    const v = new Fighter('sword', 50, 0);
+    const events: SimEvent[] = [];
+    v.takeHit(PLAYER_MOVES.jab.damage, 40, 0, false, 0, events);
+    expect(v.state).toBe('hit');
+    for (let i = 0; i < 15; i++) v.tickTimers();
+    expect(v.state).toBe('hit');
+    v.tickTimers(); // 16th tick: flinch over
+    expect(v.state).toBe('idle');
+    const hp = v.hp;
+    v.takeHit(PLAYER_MOVES.jab.damage, 40, 0, false, 0, events);
+    expect(v.hp).toBeLessThan(hp);
+  });
+
+  it('airborne hit does not recover mid-air; it recovers once landed', () => {
+    const v = new Fighter('sword', 50, 0);
+    v.z = 60;
+    const events: SimEvent[] = [];
+    v.takeHit(PLAYER_MOVES.jab.damage, 40, 0, false, 0, events);
+    expect(v.state).toBe('hit');
+    for (let i = 0; i < 16; i++) v.tickTimers();
+    expect(v.state).toBe('hit'); // still airborne: no acting from mid-air idle
+    v.z = 0;
+    v.tickTimers();
+    expect(v.state).toBe('idle');
+  });
+
+  it('enemy in wake recovers to idle, is protected only during wake, then hittable again', () => {
+    const v = new Fighter('sword', 50, 0);
+    const events: SimEvent[] = [];
+    v.takeHit(PLAYER_MOVES.heavy.damage, 170, 90, true, 0, events);
+    expect(v.state).toBe('down');
+    // Scene physics lands the body (z -> 0) and promotes down -> wake; simulate that entry.
+    v.z = 0; v.vz = 0; v.state = 'wake'; v.t = 0;
+    const hpDuringWake = v.hp;
+    v.takeHit(PLAYER_MOVES.jab.damage, 40, 0, false, 0, events);
+    expect(v.hp).toBe(hpDuringWake); // wake protection while rising
+    for (let i = 0; i < 20; i++) v.tickTimers();
+    expect(v.state).toBe('idle');
+    v.takeHit(PLAYER_MOVES.jab.damage, 40, 0, false, 0, events);
+    expect(v.hp).toBeLessThan(hpDuringWake); // no longer an immune statue
+  });
+
+  it('player wake recovery grants post-wake invulnerability', () => {
+    const p = new Fighter('player', 0, 0);
+    p.state = 'wake'; p.t = 0;
+    for (let i = 0; i < 20; i++) p.tickTimers();
+    expect(p.state).toBe('idle');
+    expect(p.invuln).toBeGreaterThan(0);
+  });
+
+  it('hit on a holder releases the held victim instead of stranding it held forever', () => {
+    const p = new Fighter('player', 0, 0);
+    const v = new Fighter('sword', 26, 0);
+    p.state = 'hold'; p.holdTarget = v;
+    v.state = 'held'; v.heldBy = p;
+    const events: SimEvent[] = [];
+    p.takeHit(8, 70, 0, false, -50, events);
+    expect(p.state).toBe('hit');
+    expect(v.state).toBe('down');
+    expect(v.heldBy).toBeNull();
+    expect(p.holdTarget).toBeNull();
+  });
+
+  it('death of a holder releases the held victim', () => {
+    const p = new Fighter('player', 0, 0);
+    p.hp = 5;
+    const v = new Fighter('sword', 26, 0);
+    p.state = 'hold'; p.holdTarget = v;
+    v.state = 'held'; v.heldBy = p;
+    const events: SimEvent[] = [];
+    p.takeHit(999, 0, 0, false, -50, events);
+    expect(p.dead).toBe(true);
+    expect(v.alive).toBe(true);
+    expect(v.state).toBe('down');
+    expect(v.heldBy).toBeNull();
+    expect(p.holdTarget).toBeNull();
+  });
+});
+
 describe('remix formations', () => {
   const base = [{ spawns: [
     { kind: 'sword' as const, side: 'right' as const, lane: 0.2, delay: 50 },

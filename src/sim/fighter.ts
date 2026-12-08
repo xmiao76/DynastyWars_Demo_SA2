@@ -11,6 +11,13 @@ export type FighterState =
   | 'attack' | 'hit' | 'down' | 'wake' | 'held' | 'hold' | 'thrown'
   | 'dead' | 'victory' | 'spawn';
 
+/** Ticks in 'hit' before recovering to idle (grounded only). */
+export const HIT_RECOVERY_TICKS = 16;
+/** Ticks in 'wake' (getting up, invulnerable) before recovering to idle. */
+export const WAKE_RECOVERY_TICKS = 20;
+/** Post-wake invulnerability granted to the player only. */
+export const WAKE_INVULN_TICKS = 50;
+
 export interface SimEvent {
   type:
     | 'strike' // attack became active
@@ -110,6 +117,22 @@ export class Fighter {
     return this.t >= this.move.startup + this.move.active + this.move.recovery;
   }
 
+  /** Drop any held victim to the ground (holder hit, downed, or defeated).
+   *  Without this the victim would remain 'held' — unhittable and AI-frozen —
+   *  forever, because only the holder's own 'hold' state ever released it. */
+  private releaseHeldVictim(): void {
+    const v = this.holdTarget;
+    if (!v) return;
+    this.holdTarget = null;
+    if (v.heldBy === this) v.heldBy = null;
+    if (v.alive && v.state === 'held') {
+      v.state = 'down';
+      v.t = 0;
+      v.downTicks = 0;
+      v.vz = 0;
+    }
+  }
+
   /** Apply damage; returns true if this hit defeats. */
   takeHit(dmg: number, kx: number, kz: number, knockdown: boolean, fromX: number, events: SimEvent[]): boolean {
     if (!this.alive || this.invuln > 0) return false;
@@ -130,6 +153,10 @@ export class Fighter {
       this.dead = true;
       this.state = 'dead';
       this.t = 0;
+      this.move = null;
+      this.airMove = null;
+      this.thrownBy = null;
+      this.releaseHeldVictim();
       this.x += dir * Math.min(kx, 120);
       if (this.heldBy) { this.heldBy.holdTarget = null; this.heldBy = null; }
       events.push({ type: 'defeat', a: this.id, x: this.x, y: this.y });
@@ -138,6 +165,10 @@ export class Fighter {
     // Held victims take pummel damage without leaving the grab.
     if (this.state === 'held') return false;
     if (knockdown || kz > 0) {
+      this.releaseHeldVictim();
+      this.move = null;
+      this.airMove = null;
+      this.thrownBy = null;
       this.state = 'down';
       this.t = 0;
       this.downTicks = 0;
@@ -151,6 +182,10 @@ export class Fighter {
       if (this.kind === 'brute' && this.state === 'attack' && this.move?.armor && this.t < this.move.startup) {
         return false;
       }
+      this.releaseHeldVictim();
+      this.move = null;
+      this.airMove = null;
+      this.thrownBy = null;
       this.state = 'hit';
       this.t = 0;
       this.x += dir * Math.min(kx * 0.25, 30);
@@ -162,6 +197,21 @@ export class Fighter {
     if (this.invuln > 0) this.invuln--;
     if (this.flash > 0) this.flash--;
     this.t++;
+    // Timed recovery out of hit/wake, shared by player and enemies. The
+    // player scene code checks the same thresholds to block input, but the
+    // exit itself must live here: enemy AI skips busy states (hit/wake are
+    // busy), so without this enemies stayed in hit forever, or in wake
+    // forever — wake is invulnerable, leaving an unhittable statue.
+    // Hit recovery additionally waits for landing so nobody acts mid-air.
+    if (!this.alive) return;
+    if (this.state === 'hit' && this.t >= HIT_RECOVERY_TICKS && this.z <= 0) {
+      this.state = 'idle';
+      this.t = 0;
+    } else if (this.state === 'wake' && this.t >= WAKE_RECOVERY_TICKS) {
+      this.state = 'idle';
+      this.t = 0;
+      if (this.isPlayer) this.invuln = Math.max(this.invuln, WAKE_INVULN_TICKS);
+    }
   }
 }
 

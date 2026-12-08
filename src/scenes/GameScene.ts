@@ -10,7 +10,7 @@ import { loadEmberSprites } from '../art/emberSprites';
 import { CHAIN_ORDER, CLEAVE_HP_COST, ENEMY_BODY, PLAYER_MOVES, type PlayerMoveId } from '../sim/attacks';
 import { bossChain, bossRegisterHit, freshBossFlags, updateEnemyAI, type AIContext, type BossFlags } from '../sim/ai';
 import { ARCADE_SECTIONS, countOpponents, sectionsForRun, type PropSpec, type SectionSpec } from '../sim/encounters';
-import { Fighter, resetFighterIds, testStrike, testThrownBody, type SimEvent } from '../sim/fighter';
+import { Fighter, HIT_RECOVERY_TICKS, WAKE_INVULN_TICKS, WAKE_RECOVERY_TICKS, resetFighterIds, testStrike, testThrownBody, type SimEvent } from '../sim/fighter';
 import { freshRun, loadBest, loadMedals, makeCheckpoint, rankFor, rollbackTo, saveBest, saveMedals, type Checkpoint, type RunStats } from '../sim/run';
 
 type Mode = 'arcade' | 'remix';
@@ -790,8 +790,13 @@ export class GameScene extends Phaser.Scene {
     const simEvents: SimEvent[] = [];
     ctx.events = simEvents;
     for (const f of this.foes) {
-      if (!f.alive) continue;
-      if (f.state === 'dead') continue;
+      if (!f.alive) {
+        // Corpses still tick physics: flash decays (no permanent red tint)
+        // and a fighter defeated mid-air falls to the deck instead of
+        // hovering forever. Dead is terminal — physics never revives it.
+        if (f.state === 'dead') this.updateFighterPhysics(f, sec, simEvents);
+        continue;
+      }
       updateEnemyAI(f, ctx, 1, this.bossFlags);
       this.updateFighterPhysics(f, sec, simEvents);
     }
@@ -909,7 +914,7 @@ export class GameScene extends Phaser.Scene {
 
     switch (p.state) {
       case 'dead': return;
-      case 'hit': if (p.t >= 16) { p.state = 'idle'; p.t = 0; } return;
+      case 'hit': if (p.t >= HIT_RECOVERY_TICKS && p.z <= 0) { p.state = 'idle'; p.t = 0; } return;
       case 'down': {
         p.downTicks++;
         // Thrown/hit physics continue in updateFighterPhysics; wake after landing.
@@ -919,7 +924,7 @@ export class GameScene extends Phaser.Scene {
         }
         return;
       }
-      case 'wake': if (p.t >= 20) { p.state = 'idle'; p.t = 0; p.invuln = Math.max(p.invuln, 50); } return;
+      case 'wake': if (p.t >= WAKE_RECOVERY_TICKS) { p.state = 'idle'; p.t = 0; p.invuln = Math.max(p.invuln, WAKE_INVULN_TICKS); } return;
       case 'held': return; // victim waits
       case 'hold': {
         // Pummel with J (up to 3), throw with direction+J (priority).
@@ -1066,6 +1071,7 @@ export class GameScene extends Phaser.Scene {
     }
     p.state = 'hold'; p.t = 0;
     p.holdTarget = v;
+    (v as { pummels?: number }).pummels = 0; // fresh grab: full pummel count
     v.state = 'held'; v.t = 0; v.heldBy = p;
     v.x = p.x + p.facing * 26; v.y = p.y; v.z = 0;
     this.addEvent({ type: 'grab', a: p.id, b: v.id, x: v.x, y: v.y });
@@ -1122,6 +1128,14 @@ export class GameScene extends Phaser.Scene {
     else f.t++;
     if (f.invuln > 0 && f.state === 'attack') f.invuln--;
     if (f.flash > 0) f.flash--;
+    // Safety net: a held victim whose holder left 'hold' by any path that
+    // bypasses takeHit (guard burst, defeat, direct state changes) drops to
+    // down instead of staying held — unhittable and frozen — forever.
+    if (f.state === 'held' && (!f.heldBy || f.heldBy.holdTarget !== f || !f.heldBy.alive || f.heldBy.state !== 'hold')) {
+      if (f.heldBy && f.heldBy.holdTarget === f) f.heldBy.holdTarget = null;
+      f.heldBy = null;
+      f.state = 'down'; f.t = 0; f.downTicks = 0; f.vz = 0;
+    }
     // Clamp inside section.
     f.x = Math.max(sec.x0 + 24, Math.min(sec.x1 - 24, f.x));
     if (f.state !== 'thrown') f.y = Math.max(sec.yTop, Math.min(sec.yBot, f.y));
@@ -1136,6 +1150,11 @@ export class GameScene extends Phaser.Scene {
           events.push({ type: 'land', a: f.id, x: f.x, y: f.y });
         }
       }
+    }
+    // Enemy jump landing (player jump is landed in updatePlayer). Enemies
+    // do not jump today, but a jump state must never be a dead end.
+    if (!f.isPlayer && f.state === 'jump' && f.z <= 0 && f.vz <= 0) {
+      f.state = 'idle'; f.t = 0;
     }
     // Thrown flight.
     if (f.state === 'thrown') {
