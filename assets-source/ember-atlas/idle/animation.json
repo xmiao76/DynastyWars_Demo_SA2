@@ -1,0 +1,64 @@
+{
+  "name": "idle",
+  "loop": true,
+  "originPixels": [
+    344.0,
+    372.0
+  ],
+  "frameCanvas": [
+    688,
+    432
+  ],
+  "frames": [
+    {
+      "key": "frame-0001",
+      "durationMs": 166.66666666666666
+    },
+    {
+      "key": "frame-0002",
+      "durationMs": 166.66666666666666
+    },
+    {
+      "key": "frame-0003",
+      "durationMs": 166.66666666666666
+    },
+    {
+      "key": "frame-0004",
+      "durationMs": 166.66666666666666
+    },
+    {
+      "key": "frame-0005",
+      "durationMs": 166.66666666666666
+    },
+    {
+      "key": "frame-0006",
+      "durationMs": 166.66666666666666
+    },
+    {
+      "key": "frame-0007",
+      "durationMs": 166.66666666666666
+    },
+    {
+      "key": "frame-0008",
+      "durationMs": 166.66666666666666
+    },
+    {
+      "key": "frame-0009",
+      "durationMs": 166.66666666666666
+    },
+    {
+      "key": "frame-0010",
+      "durationMs": 166.66666666666666
+    },
+    {
+      "key": "frame-0011",
+      "durationMs": 166.66666666666666
+    },
+    {
+      "key": "frame-0012",
+      "durationMs": 166.66666666666666
+    }
+  ],
+  "gameplayEvents": [],
+  "note": "Set gameplay markers in code after inspecting the action; never infer collision from pixels."
+}

@@ -1,0 +1,112 @@
+{
+  "name": "attack",
+  "loop": true,
+  "originPixels": [
+    344.0,
+    398.0
+  ],
+  "frameCanvas": [
+    688,
+    432
+  ],
+  "frames": [
+    {
+      "key": "frame-0001",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0002",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0003",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0004",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0005",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0006",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0007",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0008",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0009",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0010",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0011",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0012",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0013",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0014",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0015",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0016",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0017",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0018",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0019",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0020",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0021",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0022",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0023",
+      "durationMs": 125.0
+    },
+    {
+      "key": "frame-0024",
+      "durationMs": 125.0
+    }
+  ],
+  "gameplayEvents": [],
+  "note": "Set gameplay markers in code after inspecting the action; never infer collision from pixels."
+}

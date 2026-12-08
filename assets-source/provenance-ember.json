@@ -1,0 +1,47 @@
+{
+  "ticket": "reimplement-game-ember-6d6f45ffb13e (Muse Ember 1.1 reimplementation)",
+  "baseline": "main @ 2cc07498ce4804d82ad8fb1386e983cc8fd9b72f (merged PRs #2/#3/#4); Before screenshots preserved in evidence/baseline-main/",
+  "image_masters": {
+    "tool": "image_generate (subscription, gpt-image-2), attempt 1 accepted per subject",
+    "subjects": {
+      "guan-yu-master-ember.png": "1536x1024, green robe/gold dragon guandao ready pose, magenta bg",
+      "enemy-sword-ember.png": "1230x1278 sword soldier",
+      "enemy-spear-ember.png": "1774x887 spearman (tips crop at cell edge by design, height-fit)",
+      "enemy-archer-ember.png": "1216x1293 archer at full draw",
+      "enemy-brute-ember.png": "1224x1285 brute, blade raised overhead",
+      "boss-yujin-ember.png": "1240x1268, generated facing left; flipped horizontally in processing so all fighters face right natively",
+      "fleet-backdrop-ember.png": "1672x941 painted burning-fleet panorama (no magenta)"
+    }
+  },
+  "hero_video": {
+    "provider": "Grok subscription via game-tools video-from-file.mjs",
+    "model": "grok-imagine-video-1.5",
+    "conditioning_image": "guan-yu-master-ember.png padded onto a 2200x1400 magenta canvas (weapon-tip margin)",
+    "attempts_used_per_action": 1,
+    "idle": {"file": "ember-videos/video-2026-12-08T19-56-45-024Z-8a8ccv.mp4", "duration_s": 2, "aspect": "16:9", "resolution": "480p", "extract_fps": 6},
+    "walk": {"file": "ember-videos/video-2026-12-08T19-59-35-889Z-tkq7u7.mp4", "duration_s": 3, "aspect": "16:9", "resolution": "480p", "extract_fps": 8},
+    "attack": {"file": "ember-videos/video-2026-12-08T20-00-04-798Z-j03vao.mp4", "duration_s": 3, "aspect": "16:9", "resolution": "480p", "extract_fps": 8},
+    "processing": "asset-pipeline.py extract + remove-bg --method chroma --color ff00ff; also packed to ember-atlas/{idle,walk,attack} (contact sheets kept in git, atlas.png ignored)",
+    "runtime_picks": "idle f1/f7, walk f1/f7/f13/f19, attack f2 ready / f10 raise apex / f15 contact (f16 has a pink motion smear) / f22 recover; other hero poses derived from these frames with baked rock/bob/squash transforms in build_runtime_sprites_ember.py",
+    "caveats": [
+      "attack apex frames (5-6, 13) graze/crop the blade tip at frame top; not used as runtime picks except f10 raise (tip near edge, inside frame)",
+      "walk cycle: legs cycle in place, weapon stable, identity consistent across all 24 inspected frames",
+      "idle: subtle breathing sway only, as requested"
+    ]
+  },
+  "enemies_boss_runtime": "Painted stills chroma-keyed in build_runtime_sprites_ember.py (soft magenta key + despill + second-pass fringe pass); per-pose baked transforms (rock around feet anchor, bob, lying rotation for down/dead) rendered into 256x256 cells (feet baseline y=236, feet-centroid anchor x=128). Not per-frame video: limitation stated in docs/REIMPLEMENTATION.md.",
+  "runtime_outputs": {
+    "public/assets/atlas/ember-sprites.png": "79 cells (27 hero + 40 enemy + 12 boss), see provenance-ember-sprites.json manifest",
+    "public/assets/atlas/fleet-bg.jpg": "panorama top 60% crop, resized 1400 wide, JPEG q82 (section parallax tile)",
+    "public/assets/atlas/fleet-title.jpg": "full panorama 960x540, JPEG q82 (title backdrop)"
+  },
+  "reproduce": [
+    "& $gamePython assets-source/build_runtime_sprites_ember.py",
+    "npm install && npm run build"
+  ],
+  "notes": [
+    "No purchases or billing; existing subscriptions only.",
+    "No credentials, tokens, or data URLs in any committed file.",
+    "Older gy-video strip retained as fallback when ember-sprites.png fails to load (videoAtlas.ts skips when ember strip exists)."
+  ]
+}

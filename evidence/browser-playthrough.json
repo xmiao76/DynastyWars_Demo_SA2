@@ -26,8 +26,8 @@
     "gangplank": {
       "ui": "play",
       "sec": 1,
-      "foes": 1,
-      "alive": 1,
+      "foes": 0,
+      "alive": 0,
       "bossHp": null,
       "playerHp": 120,
       "bossX": null,
@@ -76,14 +76,14 @@
       "alive": 1,
       "bossHp": 520,
       "playerHp": 120,
-      "bossX": 8336,
+      "bossX": 8351,
       "bossY": 385,
       "player": {
         "x": 8020,
         "y": 385,
         "state": "idle"
       },
-      "score": 10,
+      "score": 0,
       "continued": false,
       "continues": 0,
       "medals": {
@@ -98,11 +98,11 @@
       "foes": 3,
       "alive": 2,
       "bossHp": 0,
-      "playerHp": 82,
+      "playerHp": 24,
       "bossX": null,
       "bossY": null,
       "player": {
-        "x": 8153,
+        "x": 7874,
         "y": 385,
         "state": "victory"
       },
