@@ -1,0 +1,48 @@
+{
+  "tool": "assets-source/build_runtime_atlas.py (Pillow LANCZOS)",
+  "inputs": {
+    "idle": "assets-source/atlas/idle/atlas.png",
+    "walk": "assets-source/atlas/walk/atlas.png",
+    "attack": "assets-source/atlas/attack/atlas.png"
+  },
+  "picks_1based": {
+    "idle": [
+      1,
+      7
+    ],
+    "walk": [
+      3,
+      9,
+      15,
+      21
+    ],
+    "attack": [
+      2,
+      9,
+      15,
+      22
+    ]
+  },
+  "cell_in": [
+    528,
+    560
+  ],
+  "cell_out": [
+    264,
+    280
+  ],
+  "output": "public/assets/atlas/gy-video.png",
+  "strip_order": [
+    "idle0",
+    "idle1",
+    "walk0",
+    "walk1",
+    "walk2",
+    "walk3",
+    "atk3s",
+    "atk3w",
+    "atk3",
+    "atk3r"
+  ],
+  "geometry_note": "Uniform 528x560 cells, shared ground-y 551 in source; game draws at 0.58 scale with feet at canvas ground line."
+}

@@ -1,0 +1,101 @@
+{
+  "videoAtlas": true,
+  "start": {
+    "ui": "play",
+    "video": true,
+    "player": {
+      "x": 220,
+      "state": "idle",
+      "frame": "gy-idle1"
+    },
+    "foeX": null,
+    "foeY": null,
+    "playerY": 385,
+    "foeHp": null,
+    "foeMax": null,
+    "score": 0
+  },
+  "midWalk": {
+    "ui": "play",
+    "video": true,
+    "player": {
+      "x": 308,
+      "state": "walk",
+      "frame": "gy-walk1"
+    },
+    "foeX": 693,
+    "foeY": 384,
+    "playerY": 385,
+    "foeHp": 36,
+    "foeMax": 36,
+    "score": 0
+  },
+  "strike": {
+    "ui": "play",
+    "video": true,
+    "player": {
+      "x": 536,
+      "state": "idle",
+      "frame": "gy-idle0"
+    },
+    "foeX": 594,
+    "foeY": 369,
+    "playerY": 368,
+    "foeHp": 24,
+    "foeMax": 36,
+    "score": 10
+  },
+  "afterStrike": {
+    "ui": "play",
+    "video": true,
+    "player": {
+      "x": 536,
+      "state": "idle",
+      "frame": "gy-idle0"
+    },
+    "foeX": 594,
+    "foeY": 369,
+    "playerY": 368,
+    "foeHp": 24,
+    "foeMax": 36,
+    "score": 10
+  },
+  "contactMatched": true,
+  "heavy": {
+    "ui": "play",
+    "video": true,
+    "player": {
+      "x": 548,
+      "state": "idle",
+      "frame": "gy-idle1"
+    },
+    "foeX": 965,
+    "foeY": 351,
+    "playerY": 368,
+    "foeHp": 36,
+    "foeMax": 36,
+    "score": 110
+  },
+  "heavySnapped": true,
+  "heavyContact": {
+    "pre": 24,
+    "post": 36
+  },
+  "walkLeft": {
+    "ui": "play",
+    "video": true,
+    "player": {
+      "x": 4715,
+      "state": "walk",
+      "frame": "gy-walk3"
+    },
+    "foeX": 5133,
+    "foeY": 365,
+    "playerY": 385,
+    "foeHp": 30,
+    "foeMax": 36,
+    "score": 120
+  },
+  "consoleErrors": [],
+  "ok": true
+}
