@@ -3,10 +3,17 @@
     "start": {
       "ui": "play",
       "sec": 0,
-      "foes": 1,
-      "alive": 1,
+      "foes": 0,
+      "alive": 0,
       "bossHp": null,
       "playerHp": 120,
+      "bossX": null,
+      "bossY": null,
+      "player": {
+        "x": 220,
+        "y": 385,
+        "state": "idle"
+      },
       "score": 0,
       "continued": false,
       "continues": 0,
@@ -23,6 +30,13 @@
       "alive": 1,
       "bossHp": null,
       "playerHp": 120,
+      "bossX": null,
+      "bossY": null,
+      "player": {
+        "x": 1720,
+        "y": 385,
+        "state": "idle"
+      },
       "score": 0,
       "continued": false,
       "continues": 0,
@@ -39,6 +53,13 @@
       "alive": 1,
       "bossHp": null,
       "playerHp": 120,
+      "bossX": null,
+      "bossY": null,
+      "player": {
+        "x": 4820,
+        "y": 385,
+        "state": "idle"
+      },
       "score": 0,
       "continued": false,
       "continues": 0,
@@ -55,7 +76,14 @@
       "alive": 1,
       "bossHp": 520,
       "playerHp": 120,
-      "score": 0,
+      "bossX": 8336,
+      "bossY": 385,
+      "player": {
+        "x": 8020,
+        "y": 385,
+        "state": "idle"
+      },
+      "score": 10,
       "continued": false,
       "continues": 0,
       "medals": {
@@ -70,8 +98,15 @@
       "foes": 3,
       "alive": 2,
       "bossHp": 0,
-      "playerHp": 108,
-      "score": 3000,
+      "playerHp": 82,
+      "bossX": null,
+      "bossY": null,
+      "player": {
+        "x": 8153,
+        "y": 385,
+        "state": "victory"
+      },
+      "score": 3010,
       "continued": false,
       "continues": 0,
       "medals": {
@@ -87,6 +122,13 @@
       "alive": 1,
       "bossHp": null,
       "playerHp": 120,
+      "bossX": null,
+      "bossY": null,
+      "player": {
+        "x": 217,
+        "y": 385,
+        "state": "idle"
+      },
       "score": 0,
       "continued": false,
       "continues": 0,
@@ -103,6 +145,13 @@
       "alive": 1,
       "bossHp": null,
       "playerHp": 0,
+      "bossX": null,
+      "bossY": null,
+      "player": {
+        "x": 217,
+        "y": 385,
+        "state": "dead"
+      },
       "score": 0,
       "continued": false,
       "continues": 0,
@@ -119,6 +168,13 @@
       "alive": 1,
       "bossHp": null,
       "playerHp": 120,
+      "bossX": null,
+      "bossY": null,
+      "player": {
+        "x": 220,
+        "y": 385,
+        "state": "idle"
+      },
       "score": 0,
       "continued": true,
       "continues": 1,

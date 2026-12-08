@@ -53,10 +53,30 @@ Screenshots: `evidence/title.png`, `ready.png`, `fight.png`, `air.png`,
   contact frame `gy-atk3` snapped mid-active with defeat (0/36, Combo 2);
   **0 console errors**. Shots: `evidence/m1/` + `m1-proof.json`.
 
+## Visual completion pass (owner feedback “looks bad / uncompleted”)
+
+Live deployment inspected via screenshots: the game worked, but read as
+placeholder art (flat deck, line-drawn water, black title void, horizon hidden
+behind the HUD). Fixes, all verified in headless Chromium with zero console
+errors:
+
+- Fighters: dark outline passes on limbs/torso/arms, steel-gradient blades
+  with edges, eyes, role headgear (sword crest, spear straw hat, archer hood,
+  brute spiked helm, Yu Jin wrap), shoulder guards, outlined food/barrel props.
+- Decks: staggered plank joints, highlights, gold edge trim, iron hull bands
+  with rivets, night-river gradient bands, scrolling foam strips, rigging
+  lines, warm fire-light wash + rising embers + drifting smoke on burning
+  decks, visible burning-ship horizon below the HUD bar.
+- Title: night-fire sky, burning horizon, hero portrait (same video texture
+  as in-game, swaps live when the atlas loads), red 赤壁 seal.
+- Re-ran: `tsc`, `vitest` 7/7, `vite build`, `browser-check.mjs` (title/fight/
+  air/pause, 0 errors), `browser-playthrough.mjs` with a steering boss duel
+  (victory → results → retry → defeat → continue, 0 errors).
+
 ## Known limitations (stated honestly)
 
-- Fighter art is stylized procedural canvas work, not illustrated realism —
-  see Before/After note in the PR (empty repo: no baseline game existed).
+- Non-hero fighters stay stylized (outlined, role-marked) rather than
+  Illustrated realism; Guan Yu alone is video-derived.
 - Music/SFX are synthesized originals, not recorded performances.
 - Balance (~6 min clear, ~40 foes) is a tuning budget validated by scripted
   playthroughs, not by blind human playtests yet.
