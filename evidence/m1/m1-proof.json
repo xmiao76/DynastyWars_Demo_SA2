@@ -3,28 +3,34 @@
   "start": {
     "ui": "play",
     "video": true,
+    "ember": true,
     "player": {
       "x": 220,
       "state": "idle",
-      "frame": "gy-idle1"
+      "facing": 1,
+      "frame": "gy-idle0"
     },
-    "foeX": null,
-    "foeY": null,
+    "foeX": 634,
+    "foeState": "walk",
+    "foeY": 385,
     "playerY": 385,
-    "foeHp": null,
-    "foeMax": null,
+    "foeHp": 36,
+    "foeMax": 36,
     "score": 0
   },
   "midWalk": {
     "ui": "play",
     "video": true,
+    "ember": true,
     "player": {
-      "x": 308,
+      "x": 313,
       "state": "walk",
-      "frame": "gy-walk1"
+      "facing": 1,
+      "frame": "gy-walk3"
     },
-    "foeX": 693,
-    "foeY": 384,
+    "foeX": 534,
+    "foeState": "walk",
+    "foeY": 377,
     "playerY": 385,
     "foeHp": 36,
     "foeMax": 36,
@@ -33,68 +39,81 @@
   "strike": {
     "ui": "play",
     "video": true,
+    "ember": true,
     "player": {
-      "x": 536,
-      "state": "idle",
-      "frame": "gy-idle0"
+      "x": 506,
+      "state": "hold",
+      "facing": -1,
+      "frame": "gy-hold"
     },
-    "foeX": 594,
-    "foeY": 369,
-    "playerY": 368,
-    "foeHp": 24,
+    "foeX": 480,
+    "foeState": "held",
+    "foeY": 363,
+    "playerY": 363,
+    "foeHp": 36,
     "foeMax": 36,
-    "score": 10
+    "score": 0
   },
   "afterStrike": {
     "ui": "play",
     "video": true,
+    "ember": true,
     "player": {
-      "x": 536,
-      "state": "idle",
-      "frame": "gy-idle0"
+      "x": 506,
+      "state": "hold",
+      "facing": -1,
+      "frame": "gy-hold"
     },
-    "foeX": 594,
-    "foeY": 369,
-    "playerY": 368,
-    "foeHp": 24,
+    "foeX": 480,
+    "foeState": "held",
+    "foeY": 363,
+    "playerY": 363,
+    "foeHp": 12,
     "foeMax": 36,
-    "score": 10
+    "score": 30
   },
   "contactMatched": true,
   "heavy": {
     "ui": "play",
     "video": true,
+    "ember": true,
     "player": {
-      "x": 548,
+      "x": 760,
       "state": "idle",
-      "frame": "gy-idle1"
+      "facing": -1,
+      "frame": "gy-idle0"
     },
-    "foeX": 965,
-    "foeY": 351,
-    "playerY": 368,
-    "foeHp": 36,
+    "foeX": 885,
+    "foeState": "wake",
+    "foeY": 375,
+    "playerY": 363,
+    "foeHp": 12,
     "foeMax": 36,
-    "score": 110
+    "score": 140
   },
   "heavySnapped": true,
+  "heavyHit": true,
   "heavyContact": {
-    "pre": 24,
-    "post": 36
+    "pre": 36,
+    "post": 12
   },
   "walkLeft": {
     "ui": "play",
     "video": true,
+    "ember": true,
     "player": {
       "x": 4715,
       "state": "walk",
-      "frame": "gy-walk3"
+      "facing": -1,
+      "frame": "gy-walk0"
     },
-    "foeX": 5133,
-    "foeY": 365,
+    "foeX": 5149,
+    "foeState": "walk",
+    "foeY": 376,
     "playerY": 385,
-    "foeHp": 30,
+    "foeHp": 36,
     "foeMax": 36,
-    "score": 120
+    "score": 140
   },
   "consoleErrors": [],
   "ok": true

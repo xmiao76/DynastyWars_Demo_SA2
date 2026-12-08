@@ -108,5 +108,14 @@ public/assets/atlas/  approved runtime video atlases (if accepted; else procedur
   (see `assets-source/provenance-*.json` for providers, models, prompts,
   settings, and accepted caveats). All other fighters, scenery, props, and FX:
   original procedural canvas textures (`src/art/`).
+- Ember reimplementation (this branch): new painted masters for Guan Yu, all
+  four enemy roles, Yu Jin, and the fleet panorama, plus fresh
+  Grok `grok-imagine-video-1.5` idle/walk/attack clips (attempt 1 each).
+  Reproducible build: `assets-source/build_runtime_sprites_ember.py` →
+  `public/assets/atlas/ember-sprites.png` + `fleet-bg.jpg`/`fleet-title.jpg`;
+  provenance in `assets-source/provenance-ember*.json`, audit in
+  `docs/REIMPLEMENTATION.md`. The ember strip overrides the procedural/older
+  video textures in place (`src/art/emberSprites.ts`); enemies/Yu Jin are
+  painted stills with baked pose transforms — see the limitations there.
 - Music and SFX: 100% synthesized in code (`src/audio/audio.ts`). No samples,
   no licensed material.

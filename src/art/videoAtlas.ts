@@ -46,6 +46,8 @@ export function loadVideoAtlas(scene: Phaser.Scene): void {
 }
 
 function applyVideoFrames(scene: Phaser.Scene): void {
+  // Ember strip (newer painted/video set) wins over this older strip.
+  if (scene.textures.exists('ember-sprites')) return;
   if (!scene.textures.exists('gy-video')) return;
   let src: unknown = null;
   try {

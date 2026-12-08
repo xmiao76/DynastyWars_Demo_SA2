@@ -15,7 +15,7 @@ const dist = path.join(root, 'dist');
 const outDir = path.join(root, 'evidence');
 await fs.mkdir(outDir, { recursive: true });
 
-const types = { '.html': 'text/html', '.js': 'text/javascript' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');

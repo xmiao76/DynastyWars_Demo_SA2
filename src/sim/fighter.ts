@@ -114,6 +114,14 @@ export class Fighter {
   takeHit(dmg: number, kx: number, kz: number, knockdown: boolean, fromX: number, events: SimEvent[]): boolean {
     if (!this.alive || this.invuln > 0) return false;
     if (this.state === 'down' || this.state === 'wake') return false;
+    // Brute armor: light strikes are absorbed during the armored windup
+    // (no damage, no flinch). Heavy strikes damage but do not flinch.
+    const armoredWindup = this.kind === 'brute' && this.state === 'attack'
+      && this.move?.armor === true && this.t < this.move.startup;
+    if (armoredWindup && dmg <= 14) {
+      this.flash = 2;
+      return false;
+    }
     this.hp -= dmg;
     this.flash = 4;
     const dir: 1 | -1 = this.x >= fromX ? 1 : -1;
@@ -175,7 +183,7 @@ export function testStrike(
     const back = move.backReach ?? 8;
     if (dx < -back || dx > move.reach) continue;
     if (Math.abs(v.y - atk.y) > move.lane) continue;
-    if (Math.abs(v.z - atk.z) > 80) continue;
+    if (Math.abs(v.z - atk.z) > (move.airLane ?? 80)) continue;
     atk.struck.add(v.id);
     atk.didHit = true;
     const defeated = v.takeHit(move.damage, move.knockX, move.knockZ, move.knockdown, atk.x, events);

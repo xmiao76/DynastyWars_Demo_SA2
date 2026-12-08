@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { ensureSprites, frameKey } from '../art/sprites';
 import { loadVideoAtlas } from '../art/videoAtlas';
+import { loadEmberSprites } from '../art/emberSprites';
 import { CHAIN_ORDER, CLEAVE_HP_COST, ENEMY_BODY, PLAYER_MOVES, type PlayerMoveId } from '../sim/attacks';
 import { bossChain, bossRegisterHit, freshBossFlags, updateEnemyAI, type AIContext, type BossFlags } from '../sim/ai';
 import { ARCADE_SECTIONS, countOpponents, sectionsForRun, type PropSpec, type SectionSpec } from '../sim/encounters';
@@ -91,6 +92,8 @@ export class GameScene extends Phaser.Scene {
   private bossName!: Phaser.GameObjects.Text;
   private sectionLayer!: Phaser.GameObjects.Container;
   private foamStrips: Phaser.GameObjects.TileSprite[] = [];
+  private titleSky: Phaser.GameObjects.Image | null = null;
+  private fleetTile: Phaser.GameObjects.TileSprite | null = null;
 
   private addEmbersSmoke(c: Phaser.GameObjects.Container, sec: SectionSpec): void {
     // Rising embers.
@@ -132,6 +135,9 @@ export class GameScene extends Phaser.Scene {
     ensureSprites(this);
     // Video-derived Guan Yu frames override the procedural set when accepted.
     loadVideoAtlas(this);
+    // Ember painted/video strip overrides again when present (wins over the
+    // older gy-video strip); also swaps in the painted fleet backdrop.
+    loadEmberSprites(this, () => this.swapEmberBackdrop());
     this.cameras.main.setBounds(0, 0, 9200, VIEW_H);
     this.buildHud();
     this.buildOverlay();
@@ -161,23 +167,29 @@ export class GameScene extends Phaser.Scene {
     this.hud.setVisible(false);
   }
 
+  /** Swap procedural sky/backdrop for the painted fleet panorama once loaded. */
+  private swapEmberBackdrop(): void {
+    try {
+      if (this.titleSky && this.textures.exists('fleet-title')) {
+        this.titleSky.setTexture('fleet-title').setDisplaySize(VIEW_W, VIEW_H);
+      }
+      if (this.fleetTile && this.textures.exists('fleet-bg')) {
+        this.fleetTile.setTexture('fleet-bg');
+      }
+    } catch { /* procedural backdrop stays */ }
+  }
+
   private buildOverlay(): void {
     this.overlay = this.add.container(0, 0).setScrollFactor(0).setDepth(2000).setVisible(false);
     const dim = this.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, 0x000000, 0.72);
     // Title art: night-fire sky, burning horizon, hero portrait (behind text).
     this.titleArt = this.add.container(0, 0);
     const sky = this.add.image(VIEW_W / 2, VIEW_H / 2, 'tex-sky').setDisplaySize(VIEW_W, VIEW_H);
+    this.titleSky = sky;
     this.titleArt.add(sky);
-    for (let m = 0; m < 3; m++) {
-      const hx = 180 + m * 300;
-      const glow = this.add.image(hx, 390, 'tex-glow').setDisplaySize(300, 150).setAlpha(0.85);
-      const shipHull = this.add.graphics();
-      shipHull.fillStyle(0x05070c, 1);
-      shipHull.fillRect(hx - 130, 400, 260, 30);
-      shipHull.fillRect(hx - 10, 350, 14, 52);
-      this.titleArt.add([glow, shipHull]);
-    }
-    const portrait = this.add.image(790, 355, frameKey('gy', 'idle0')).setScale(2.0).setAlpha(0.6);
+    // Painted fleet panorama (fleet-title.jpg) replaces the sky via
+    // swapEmberBackdrop once loaded; the procedural sky is the fallback.
+    const portrait = this.add.image(770, 360, frameKey('gy', 'idle0')).setScale(1.5).setAlpha(0.85);
     this.titleArt.add(portrait);
     const seal = this.add.text(835, 95, '赤壁', {
       fontFamily: '"Noto Sans SC","Microsoft YaHei",serif', fontSize: '56px', color: '#c0392b',
@@ -317,35 +329,53 @@ export class GameScene extends Phaser.Scene {
     this.foamStrips = [];
     const w = sec.x1 - sec.x0;
     const burning = sec.id === 'burning' || sec.id === 'foredeck' || sec.id === 'command';
-    // Night river: deep gradient bands above and below the deck.
-    for (const [ry, rh] of [[0, sec.yTop - 60], [sec.yBot + 40, VIEW_H - sec.yBot]] as Array<[number, number]>) {
-      if (rh <= 0) continue;
+    // Painted burning-fleet panorama above the deck (parallax-scrolled in
+    // syncViews). Falls back to procedural gradient bands + horizon ships.
+    const upperH = sec.yTop - 16;
+    this.fleetTile = null;
+    if (this.textures.exists('fleet-bg')) {
+      const tile = this.add.tileSprite(sec.x0 + w / 2, upperH / 2, w, upperH, 'fleet-bg');
+      tile.setAlpha(0.97);
+      this.fleetTile = tile;
+      c.add(tile);
+    } else {
+      // Night river: deep gradient band above the deck.
       const band = this.add.graphics();
       band.fillGradientStyle(0x060b16, 0x060b16, 0x14283e, 0x14283e, 1);
-      band.fillRect(sec.x0, ry, w, rh);
+      band.fillRect(sec.x0, 0, w, upperH);
       c.add(band);
+      // Distant burning ships on the horizon (kept below the HUD bar).
+      for (let m = 0; m < 4; m++) {
+        const hx = sec.x0 + 120 + m * ((w - 240) / 3);
+        const hull = this.add.graphics();
+        hull.fillStyle(0x0a0d14, 1);
+        hull.fillRect(hx - 110, 92, 220, 26);
+        hull.fillTriangle(hx - 110, 92, hx - 140, 102, hx - 110, 118);
+        hull.fillTriangle(hx + 110, 92, hx + 140, 102, hx + 110, 118);
+        hull.fillRect(hx - 8, 60, 12, 34); // far mast
+        c.add(hull);
+        const glow = this.add.image(hx, 88, 'tex-glow').setDisplaySize(220, 110).setAlpha(0.8);
+        this.tweens.add({ targets: glow, alpha: 0.55, duration: 700 + m * 130, yoyo: true, repeat: -1 });
+        c.add(glow);
+      }
     }
-    // Drifting foam strips on the water.
-    for (let i = 0; i < 6; i++) {
-      const fy = i < 3 ? 24 + i * ((sec.yTop - 100) / 3) : sec.yBot + 58 + (i - 3) * 12;
-      if (fy > VIEW_H - 8) continue;
-      const foam = this.add.tileSprite(sec.x0 + w / 2, fy, w, 12, 'tex-foam').setAlpha(0.5);
-      c.add(foam);
-      this.foamStrips.push(foam);
-    }
-    // Distant burning ships on the horizon (kept below the HUD bar).
-    for (let m = 0; m < 4; m++) {
-      const hx = sec.x0 + 120 + m * ((w - 240) / 3);
-      const hull = this.add.graphics();
-      hull.fillStyle(0x0a0d14, 1);
-      hull.fillRect(hx - 110, 92, 220, 26);
-      hull.fillTriangle(hx - 110, 92, hx - 140, 102, hx - 110, 118);
-      hull.fillTriangle(hx + 110, 92, hx + 140, 102, hx + 110, 118);
-      hull.fillRect(hx - 8, 60, 12, 34); // far mast
-      c.add(hull);
-      const glow = this.add.image(hx, 88, 'tex-glow').setDisplaySize(220, 110).setAlpha(0.8);
-      this.tweens.add({ targets: glow, alpha: 0.55, duration: 700 + m * 130, yoyo: true, repeat: -1 });
-      c.add(glow);
+    // Water band below the deck.
+    {
+      const rh = VIEW_H - sec.yBot;
+      if (rh > 0) {
+        const band = this.add.graphics();
+        band.fillGradientStyle(0x060b16, 0x060b16, 0x14283e, 0x14283e, 1);
+        band.fillRect(sec.x0, sec.yBot + 32, w, rh);
+        c.add(band);
+      }
+      // Drifting foam strips on the lower water.
+      for (let i = 0; i < 3; i++) {
+        const fy = sec.yBot + 58 + i * 12;
+        if (fy > VIEW_H - 8) continue;
+        const foam = this.add.tileSprite(sec.x0 + w / 2, fy, w, 12, 'tex-foam').setAlpha(0.5);
+        c.add(foam);
+        this.foamStrips.push(foam);
+      }
     }
     // Hull sides with iron bands and rivets.
     const hull = this.add.graphics();
@@ -369,17 +399,34 @@ export class GameScene extends Phaser.Scene {
     deck.fillRect(sec.x0, sec.yTop - 16, w, sec.yBot - sec.yTop + 32);
     let row = 0;
     for (let y = sec.yTop - 16; y < sec.yBot + 16; y += 14, row++) {
-      deck.lineStyle(1, 0x000000, 0.3);
+      // Alternating row shading + grain streaks so planks read as wood.
+      if (row % 2 === 1) {
+        deck.fillStyle(0x000000, 0.10);
+        deck.fillRect(sec.x0, y, w, 14);
+      }
+      deck.fillStyle(0x000000, 0.06);
+      for (let gx = sec.x0 + ((row * 173) % 900); gx < sec.x1; gx += 700) {
+        deck.fillRect(gx, y + 4 + (row % 3) * 2, 90, 1.5);
+      }
+      deck.lineStyle(1.5, 0x000000, 0.38);
       deck.lineBetween(sec.x0, y, sec.x1, y);
       const off = (row % 2) * 60;
       for (let x = sec.x0 + off; x < sec.x1; x += 120) {
-        deck.lineStyle(1, 0x000000, 0.22);
+        deck.lineStyle(1.5, 0x000000, 0.3);
         deck.lineBetween(x, y, x, Math.min(y + 14, sec.yBot + 16));
+        // Nail heads at butt joints.
+        deck.fillStyle(0x1a120a, 0.7);
+        deck.fillCircle(x + 3, y + 7, 1.4);
       }
       // Plank highlight.
-      deck.lineStyle(1, 0xffffff, 0.05);
+      deck.lineStyle(1, 0xffffff, 0.09);
       deck.lineBetween(sec.x0, y + 2, sec.x1, y + 2);
     }
+    // Soft shadow under the far rail + warm pool near the near edge.
+    deck.fillStyle(0x000000, 0.18);
+    deck.fillRect(sec.x0, sec.yTop - 16, w, 10);
+    deck.fillStyle(0xff9a3c, burning ? 0.10 : 0.04);
+    deck.fillRect(sec.x0, sec.yBot + 2, w, 14);
     deck.lineStyle(3, 0xd8a93c, 0.5);
     deck.lineBetween(sec.x0, sec.yTop - 16, sec.x1, sec.yTop - 16);
     deck.lineBetween(sec.x0, sec.yBot + 16, sec.x1, sec.yBot + 16);
@@ -420,8 +467,8 @@ export class GameScene extends Phaser.Scene {
     if (burning) {
       for (let m = 0; m < 5; m++) {
         const fx = sec.x0 + 150 + m * ((w - 300) / 4);
-        const fire = this.add.image(fx, sec.yBot + 8, 'fx-fire').setScale(2.2).setAlpha(0.8);
-        this.tweens.add({ targets: fire, alpha: 0.5, scale: 2.6, duration: 400 + m * 60, yoyo: true, repeat: -1 });
+        const fire = this.add.image(fx, sec.yBot + 8, 'fx-fire').setScale(1.25).setAlpha(0.6);
+        this.tweens.add({ targets: fire, alpha: 0.4, scale: 1.5, duration: 400 + m * 60, yoyo: true, repeat: -1 });
         c.add(fire);
       }
       this.addEmbersSmoke(c, sec);
@@ -547,6 +594,11 @@ export class GameScene extends Phaser.Scene {
     if (!this.keys) {
       this.keys = kb.addKeys('W,A,S,D,J,K,P,M,ENTER,ESC,UP,DOWN,LEFT,RIGHT,T,A,R,N') as Record<string, Phaser.Input.Keyboard.Key>;
       kb.on('keydown', () => audio.unlock());
+      // Clear held input on focus loss so fighters never stick after tabbing away.
+      window.addEventListener('blur', () => {
+        if (this.keys) for (const k of Object.values(this.keys)) k.isDown = false;
+        this.bufferedJ = -9999; this.bufferedK = -9999;
+      });
     }
     const just = (k: Phaser.Input.Keyboard.Key) => Phaser.Input.Keyboard.JustDown(k);
     if (just(this.keys.M)) {
@@ -1734,6 +1786,10 @@ export class GameScene extends Phaser.Scene {
     // Camera follows player, clamped to section.
     const sec = this.sections[this.secIndex];
     for (const foam of this.foamStrips) foam.tilePositionX -= 0.35;
+    // Panorama parallax: scrolls slower than the world.
+    if (this.fleetTile && this.player) {
+      this.fleetTile.tilePositionX = Math.floor(this.player.x * 0.35) % 1400;
+    }
     if (this.player) {
       const cx = Math.max(sec.x0 + VIEW_W / 2 - 100, Math.min(sec.x1 - VIEW_W / 2 + 100, this.player.x + 80 * this.facing));
       this.cameras.main.centerOn(cx, VIEW_H / 2);

@@ -47,9 +47,10 @@ const state = () => page.evaluate(() => {
   const s = window.__game.scene.getScene('game');
   const foe = s.foes.find((f) => f.alive);
   return {
-    ui: s.ui, video: s.textures.exists('gy-video'),
-    player: { x: Math.round(s.player.x), state: s.player.state, frame: s.views.get(s.player.id)?.texture.key },
-    foeX: foe ? Math.round(foe.x) : null,
+    ui: s.ui, video: s.textures.exists('ember-sprites') || s.textures.exists('gy-video'),
+    ember: s.textures.exists('ember-sprites'),
+    player: { x: Math.round(s.player.x), state: s.player.state, facing: s.player.facing, frame: s.views.get(s.player.id)?.texture.key },
+    foeX: foe ? Math.round(foe.x) : null, foeState: foe ? foe.state : null,
     foeY: foe ? Math.round(foe.y) : null,
     playerY: Math.round(s.player.y),
     foeHp: foe ? foe.hp : null, foeMax: foe ? foe.maxHp : null,
@@ -57,11 +58,24 @@ const state = () => page.evaluate(() => {
   };
 });
 
+// Face the foe (horizontal input sets facing; AI repositioning can flip it).
+const faceFoe = async () => {
+  for (let i = 0; i < 12; i++) {
+    const st = await state();
+    if (st.foeX == null) return;
+    const want = st.foeX >= st.player.x ? 1 : -1;
+    if (st.player.facing === want) return;
+    await page.keyboard.down(want > 0 ? 'd' : 'a');
+    await page.waitForTimeout(70);
+    await page.keyboard.up(want > 0 ? 'd' : 'a');
+  }
+};
+
 // Step toward the live foe until in jab reach, then strike on contact timing.
 const closeAndStrike = async (snapName) => {
   for (let i = 0; i < 40; i++) {
     const st = await state();
-    if (st.foeX == null) return st;
+    if (st.foeX == null) return { before: st, during: st, after: st };
     const dx = st.foeX - st.player.x;
     // Jab reach is 78; grab range is ~52: hold the band between.
     if (Math.abs(dx) < 76 && Math.abs(dx) > 54) break;
@@ -79,11 +93,19 @@ const closeAndStrike = async (snapName) => {
     await page.waitForTimeout(120);
     await page.keyboard.up(dy > 0 ? 's' : 'w');
   }
+  await faceFoe();
   const before = await state();
   await page.keyboard.press('j');
   await page.waitForTimeout(170); // inside jab active window (startup 6 + active 4 ticks)
   await page.screenshot({ path: path.join(outDir, snapName) });
   const during = await state();
+  // At close range J grabs instead of jabbing; pummel x3 proves contact damage.
+  if (during.player.state === 'hold') {
+    for (let i = 0; i < 3; i++) {
+      await page.keyboard.press('j');
+      await page.waitForTimeout(280);
+    }
+  }
   await page.waitForTimeout(900);
   const after = await state();
   return { before, during, after };
@@ -95,12 +117,18 @@ try {
   await page.waitForSelector('canvas', { timeout: 20000 });
   await page.waitForFunction(() => {
     const s = window.__game?.scene.getScene('game');
-    return s && s.textures.exists('gy-video');
+    return s && (s.textures.exists('ember-sprites') || s.textures.exists('gy-video'));
   }, { timeout: 20000 });
   await page.keyboard.press('a');
   await page.waitForTimeout(300);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(2600);
+  // Wave 1 spawns after the intro beat; wait for a live foe (timing varies).
+  for (let i = 0; i < 100; i++) {
+    const st = await state();
+    if (st.foeX != null) break;
+    await page.waitForTimeout(200);
+  }
   report.videoAtlas = true;
   report.start = await state();
   await snap('m1-idle-prow.png');
@@ -121,47 +149,76 @@ try {
   report.contactMatched = (hit.before.foeHp ?? -1) > (hit.after.foeHp ?? -1)
     || (hit.after.score > hit.before.score);
 
-  // Heavy chop contact on the prow (1v1, weakened foe): force heavy via F10,
-  // poll for the video contact frame and snap it live, verify damage.
-  const preHeavy = await state();
-  const foeForHeavy = preHeavy.foeX;
-  if (foeForHeavy != null) {
-    for (let i = 0; i < 20; i++) {
+  // Heavy chop contact on the prow (1v1, weakened foe): release any hold
+  // (pummel, then throw), wait for the foe to stand, reposition per attempt,
+  // force heavy via F10, snap the video contact frame live, verify damage.
+  const releaseHold = async () => {
+    for (let i = 0; i < 6; i++) {
+      const st = await state();
+      if (st.player.state !== 'hold') break;
+      await page.keyboard.press('j');
+      await page.waitForTimeout(300);
+    }
+  };
+  const waitStanding = async () => {
+    for (let i = 0; i < 40; i++) {
+      const st = await state();
+      if (st.foeX == null) return st;
+      if (!['down', 'wake', 'thrown', 'held', 'dead'].includes(st.foeState)) return st;
+      await page.waitForTimeout(200);
+    }
+    return state();
+  };
+  await releaseHold();
+  const preHeavy = await waitStanding();
+  let snapped = false;
+  let heavyHit = false;
+  for (let attempt = 0; attempt < 8 && !heavyHit; attempt++) {
+    await releaseHold();
+    const stw = await waitStanding();
+    if (stw.foeX == null) break;
+    for (let i = 0; i < 12; i++) {
       const st = await state();
       if (st.foeX == null) break;
       const dx = st.foeX - st.player.x;
-      if (Math.abs(dx) < 95 && Math.abs(dx) > 40) break;
-      await page.keyboard.down(dx > 0 ? 'd' : 'a');
-      await page.waitForTimeout(150);
-      await page.keyboard.up(dx > 0 ? 'd' : 'a');
+      if (Math.abs(dx) < 88 && Math.abs(dx) > 45) break;
+      const k = dx > 0 ? 'd' : 'a';
+      await page.keyboard.down(k);
+      await page.waitForTimeout(90);
+      await page.keyboard.up(k);
     }
-  }
-  for (let i = 0; i < 20; i++) {
-    const st = await state();
-    if (st.foeX == null || st.foeY == null) break;
-    const dy = st.foeY - st.playerY;
-    if (Math.abs(dy) < 12) break;
-    await page.keyboard.down(dy > 0 ? 's' : 'w');
-    await page.waitForTimeout(120);
-    await page.keyboard.up(dy > 0 ? 's' : 'w');
-  }
-  let snapped = false;
-  for (let attempt = 0; attempt < 6 && !snapped; attempt++) {
+    for (let i = 0; i < 8; i++) {
+      const st = await state();
+      if (st.foeY == null) break;
+      const dy = st.foeY - st.playerY;
+      if (Math.abs(dy) < 16) break;
+      const k = dy > 0 ? 's' : 'w';
+      await page.keyboard.down(k);
+      await page.waitForTimeout(90);
+      await page.keyboard.up(k);
+    }
+    await faceFoe();
     const st0 = await state();
-    if (st0.player.state !== 'idle') { await page.waitForTimeout(400); continue; }
+    if (st0.player.state !== 'idle') { await page.waitForTimeout(350); continue; }
+    const hpBefore = st0.foeHp;
     await page.keyboard.press('F10');
-    for (let i = 0; i < 15 && !snapped; i++) {
+    for (let i = 0; i < 18; i++) {
       await page.waitForTimeout(40);
       const st = await state();
-      if (st.player.frame === 'gy-atk3' && st.player.state === 'attack') {
+      if (!snapped && st.player.frame === 'gy-atk3' && st.player.state === 'attack') {
         await page.screenshot({ path: path.join(outDir, 'm1-heavy-contact-prow.png') });
         snapped = true;
       }
       if (st.player.state === 'hit' || st.player.state === 'down') break; // countered; retry
     }
+    await page.waitForTimeout(500);
+    const stAfter = await state();
+    if (hpBefore != null && stAfter.foeHp != null && stAfter.foeHp < hpBefore) heavyHit = true;
+    if (stAfter.foeX == null && snapped) heavyHit = true; // foe defeated by the chop
   }
   report.heavy = await state();
   report.heavySnapped = snapped;
+  report.heavyHit = heavyHit;
   report.heavyContact = { pre: preHeavy.foeHp, post: report.heavy.foeHp };
 
   // Dark deck, facing left.
@@ -181,7 +238,7 @@ try {
 
   report.consoleErrors = errors;
   report.ok = report.videoAtlas && report.contactMatched
-    && report.heavySnapped && report.heavy.score > preHeavy.score
+    && report.heavySnapped && report.heavyHit
     && errors.length === 0;
   await fs.writeFile(path.join(outDir, 'm1-proof.json'), JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));

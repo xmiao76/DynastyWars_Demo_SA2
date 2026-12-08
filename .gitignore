@@ -10,3 +10,13 @@ assets-source/keyed-*/
 # and the small runtime strip in public/assets/atlas/ stay in git.
 assets-source/atlas/*/atlas.png
 *.mp4
+# Ember intermediates (regenerable via build_runtime_sprites_ember.py +
+# asset-pipeline); masters, contact sheets, provenance and the runtime
+# strip in public/assets/atlas/ stay in git.
+assets-source/ember-videos/
+assets-source/ember-frames-*/
+assets-source/ember-keyed-*/
+assets-source/ember-atlas/*/atlas.png
+assets-source/keyed-*.png
+assets-source/guan-yu-master-ember-padded.png
+assets-source/boss-yujin-ember-raw.png

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CHAIN_ORDER, CLEAVE_HP_COST, PLAYER_MOVES } from '../sim/attacks';
+import { CHAIN_ORDER, CLEAVE_HP_COST, ENEMY_MOVES, PLAYER_MOVES } from '../sim/attacks';
 import { freshBossFlags } from '../sim/ai';
-import { sectionsForRun } from '../sim/encounters';
-import { Fighter, testStrike } from '../sim/fighter';
+import { ARCADE_SECTIONS, countOpponents, remixWaves, sectionsForRun } from '../sim/encounters';
+import { Fighter, testStrike, type SimEvent } from '../sim/fighter';
 import { freshRun, makeCheckpoint, rankFor, rollbackTo } from '../sim/run';
 
 describe('combat: one hit per target per attack instance', () => {
@@ -74,6 +74,44 @@ describe('run: ranks', () => {
   it('continued runs cannot reach S/A/B', () => {
     expect(rankFor(20000, true).rank.startsWith('C')).toBe(true);
     expect(rankFor(20000, false).rank.startsWith('S')).toBe(true);
+  });
+});
+
+describe('brute armor: light strikes absorbed during windup', () => {
+  it('light hit deals no damage and does not interrupt; heavy hit damages', () => {
+    const brute = new Fighter('brute', 0, 0);
+    brute.startAttack(ENEMY_MOVES.bruteSwing);
+    brute.t = 5; // armored windup (startup 34)
+    const events: SimEvent[] = [];
+    const hp0 = brute.hp;
+    brute.takeHit(PLAYER_MOVES.jab.damage, 40, 0, false, -50, events);
+    expect(brute.hp).toBe(hp0);
+    expect(brute.state).toBe('attack');
+    brute.takeHit(PLAYER_MOVES.heavy.damage, 170, 90, true, -50, events);
+    expect(brute.hp).toBeLessThan(hp0);
+  });
+});
+
+describe('remix formations', () => {
+  const base = [{ spawns: [
+    { kind: 'sword' as const, side: 'right' as const, lane: 0.2, delay: 50 },
+    { kind: 'sword' as const, side: 'right' as const, lane: 0.8, delay: 50 },
+  ] }];
+  it('pack compresses lanes toward center and tightens delays', () => {
+    const out = remixWaves(base, { entrySide: 'right', laneShift: 0, formation: 'pack', propShift: 0 });
+    expect(out[0].spawns[0].lane).toBeCloseTo(0.5 - 0.3 * 0.45);
+    expect(out[0].spawns[1].lane).toBeCloseTo(0.5 + 0.3 * 0.45);
+    expect(out[0].spawns[0].delay).toBe(30);
+  });
+  it('split pushes lanes to extremes and staggers entries', () => {
+    const out = remixWaves(base, { entrySide: 'left', laneShift: 0, formation: 'split', propShift: 0 });
+    expect(out[0].spawns[0].lane).toBeLessThan(0.2);
+    expect(out[0].spawns[1].lane).toBeGreaterThan(0.8);
+    expect(out[0].spawns[1].delay).toBeGreaterThan(out[0].spawns[0].delay);
+    expect(out[0].spawns[0].side).toBe('left');
+  });
+  it('arcade opponent total is the brief budget of 40', () => {
+    expect(countOpponents(ARCADE_SECTIONS)).toBe(40);
   });
 });
 

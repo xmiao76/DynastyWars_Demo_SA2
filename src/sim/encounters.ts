@@ -52,13 +52,23 @@ export interface RemixVariant {
 const S = (kind: FighterKind, side: 'left' | 'right', lane: number, delay = 0): SpawnSpec =>
   ({ kind, side, lane, delay });
 
-function remixWaves(base: WaveSpec[], v: RemixVariant): WaveSpec[] {
+export function remixWaves(base: WaveSpec[], v: RemixVariant): WaveSpec[] {
   return base.map((w) => ({
-    spawns: w.spawns.map((s) => {
+    spawns: w.spawns.map((s, idx) => {
       const side = v.entrySide === 'both' ? s.side : v.entrySide;
       let lane = s.lane + v.laneShift * 0.2;
+      let delay = s.delay;
+      if (v.formation === 'pack') {
+        // Tight cluster near the lane center, entries close together.
+        lane = 0.5 + (lane - 0.5) * 0.45;
+        delay = Math.round(delay * 0.6);
+      } else if (v.formation === 'split') {
+        // Push lanes toward the deck extremes; staggered entries.
+        lane = lane < 0.5 ? lane * 0.6 : 1 - (1 - lane) * 0.6;
+        delay += (idx % 2) * 30;
+      }
       lane = Math.max(0.05, Math.min(0.95, lane));
-      return { ...s, side, lane };
+      return { ...s, side, lane, delay };
     }),
   }));
 }
@@ -196,5 +206,5 @@ export function sectionsForRun(mode: 'arcade' | 'remix', seed: number): SectionS
 export function countOpponents(sections: SectionSpec[]): number {
   let n = 0;
   for (const s of sections) for (const w of s.waves) n += w.spawns.length;
-  return n + 1; // + boss reinforcement pair counted in boss wave logic
+  return n + 2; // + boss reinforcement pair (sword + spear on the 60% latch, spawned by the scene)
 }
