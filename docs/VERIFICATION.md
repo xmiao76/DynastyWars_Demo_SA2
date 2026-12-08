@@ -73,10 +73,37 @@ errors:
   air/pause, 0 errors), `browser-playthrough.mjs` with a steering boss duel
   (victory → results → retry → defeat → continue, 0 errors).
 
+## Ember reimplementation pass (2026-12-08, this branch)
+
+Baseline `main` @ `2cc0749` verified first (typecheck clean, 7/7 tests, build OK);
+Before screenshots preserved in `evidence/baseline-main/`. Audit and capability
+inventory: `docs/REIMPLEMENTATION.md`. Highlights: new Guan Yu master + fresh
+Grok idle/walk/attack video (attempt 1/action, contact sheets in
+`assets-source/ember-atlas/*/contact-sheet.png`), painted enemy/boss/panorama
+masters, 79-cell runtime strip (`assets-source/build_runtime_sprites_ember.py`),
+brute-armor absorption fix, working Remix formations, focus-loss input clear.
+
+Final-build checks on this branch:
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck` | clean |
+| `npm test` | 11/11 pass (adds brute armor, Remix pack/split formations, 40-opponent budget) |
+| `npm run build` | OK (Phaser chunk-size warning only) |
+| `node evidence/browser-check.mjs` | ok:true — title/ready/fight/jump/pause, **zero console errors, zero failed requests** |
+| `node evidence/browser-playthrough.mjs` | ok:true — sections 1→6, boss victory (Steady Nerve earned), results, retry, defeat→continue rollback, **zero console errors** |
+| `node evidence/browser-m1.mjs` | ok:true — ember strip live; idle→walk (video frames)→grab/pummel contact (foe 36→12)→throw release→heavy chop snapped + damage (score 140), walk-left on burning deck; zero console errors. Shots: `evidence/m1/` |
+
+After screenshots (this branch): `evidence/title.png` (painted fleet panorama +
+video hero), `fight.png`, `sec2-gangplank.png`, `sec4-burning.png`,
+`sec6-command.png` (painted Yu Jin + boss bar), `results.png`.
+
 ## Known limitations (stated honestly)
 
-- Non-hero fighters stay stylized (outlined, role-marked) rather than
-  Illustrated realism; Guan Yu alone is video-derived.
+- Non-hero fighters are now painted stills with baked pose transforms (not
+  per-frame video); Guan Yu is video-derived for idle/walk/heavy and
+  video-frame-derived transforms for his other poses. Spear tips crop at
+  sprite-cell edges.
 - Music/SFX are synthesized originals, not recorded performances.
 - Balance (~6 min clear, ~40 foes) is a tuning budget validated by scripted
   playthroughs, not by blind human playtests yet.
