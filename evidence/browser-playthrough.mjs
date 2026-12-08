@@ -40,12 +40,15 @@ const errors = [];
 page.on('pageerror', (e) => errors.push(String(e.message ?? e)));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 const snap = async (name) => { await page.screenshot({ path: path.join(outDir, name) }); };
-const state = () => page.evaluate(() => {
-  const g = window.__game;
+const plog = (m) => { try { process.stderr.write(`[playthrough] ${m}\n`); } catch { /* ignore */ } };
+const state = () => page.evaluate(() => {  const g = window.__game;
   const s = g.scene.getScene('game');
   return {
     ui: s.ui, sec: s.secIndex, foes: s.foes.length, alive: s.foes.filter((f) => f.alive).length,
     bossHp: s.bossRef ? s.bossRef.hp : null, playerHp: s.player ? s.player.hp : null,
+    bossX: s.bossRef && s.bossRef.alive ? Math.round(s.bossRef.x) : null,
+    bossY: s.bossRef && s.bossRef.alive ? Math.round(s.bossRef.y) : null,
+    player: s.player ? { x: Math.round(s.player.x), y: Math.round(s.player.y), state: s.player.state } : null,
     score: s.run.score, continued: s.run.continued, continues: s.run.continues,
     medals: s.run.medals,
   };
@@ -60,12 +63,12 @@ try {
   await page.waitForTimeout(400);
   await page.keyboard.press('Enter');
   await page.waitForTimeout(2500);
-  report.steps.start = await state();
+  report.steps.start = await state(); plog('started');
 
   // Section 2 via F7.
   await page.keyboard.press('F7');
   await page.waitForTimeout(2500);
-  report.steps.gangplank = await state();
+  report.steps.gangplank = await state(); plog('gangplank');
   await snap('sec2-gangplank.png');
 
   // Skip to burning deck (F7 x2), screenshot hazards/mast area.
@@ -73,7 +76,7 @@ try {
   await page.waitForTimeout(1200);
   await page.keyboard.press('F7');
   await page.waitForTimeout(2500);
-  report.steps.burning = await state();
+  report.steps.burning = await state(); plog('burning');
   await snap('sec4-burning.png');
 
   // Command deck: boss present, boss bar visible.
@@ -81,37 +84,47 @@ try {
   await page.waitForTimeout(1200);
   await page.keyboard.press('F7');
   await page.waitForTimeout(3000);
-  report.steps.command = await state();
+  report.steps.command = await state(); plog('command');
   await snap('sec6-command.png');
 
-  // Weaken boss, then strike it down with the player's blade.
+  // Weaken boss, then duel it properly: steer into range + lane, strike,
+  // retreat from telegraphs. Ends at victory or after ~60s.
   await page.keyboard.press('F8');
   await page.waitForTimeout(300);
-  // Walk right toward boss and attack until results (up to ~40s).
-  await page.keyboard.down('d');
   let end = null;
-  for (let i = 0; i < 80; i++) {
-    await page.keyboard.press('j');
-    await page.waitForTimeout(450);
+  let held = null;
+  const hold = async (k) => { if (held !== k) { if (held) await page.keyboard.up(held); if (k) await page.keyboard.down(k); held = k; } };
+  for (let i = 0; i < 120; i++) {
     const st = await state();
     if (st.ui === 'results') { end = st; break; }
+    if (st.ui !== 'play') break;
     if (i === 20) await snap('boss-fight.png');
+    // Boss world pos: prefer the live boss, else nearest live foe.
+    const tgt = st.bossX != null ? { x: st.bossX, y: st.bossY } : null;
+    const px = st.player ? st.player.x : 0;
+    const py = st.player ? st.player.y : 0;
+    const dx = (tgt ? tgt.x : px) - px;
+    const dy = (tgt ? tgt.y : py) - py;
+    if (Math.abs(dx) > 70) await hold(dx > 0 ? 'd' : 'a');
+    else if (Math.abs(dy) > 14) await hold(dy > 0 ? 's' : 'w');
+    else { await hold(null); await page.keyboard.press('j'); }
+    await page.waitForTimeout(400);
   }
-  await page.keyboard.up('d');
-  report.steps.victory = end;
+  await hold(null);
+  report.steps.victory = end; plog('victory ' + JSON.stringify(end?.ui));
   await snap('results.png');
 
   // Results -> retry arcade via A, then defeat path: F9 -> gameover -> continue.
   await page.keyboard.press('a');
   await page.waitForTimeout(2500);
-  report.steps.retry = await state();
+  report.steps.retry = await state(); plog('retry');
   await page.keyboard.press('F9');
   await page.waitForTimeout(1200);
-  report.steps.gameover = await state();
+  report.steps.gameover = await state(); plog('gameover');
   await snap('gameover.png');
   await page.keyboard.press('Enter'); // continue at checkpoint
   await page.waitForTimeout(2000);
-  report.steps.continued = await state();
+  report.steps.continued = await state(); plog('continued');
 
   report.consoleErrors = errors;
   report.ok = !!end && end.ui === 'results'

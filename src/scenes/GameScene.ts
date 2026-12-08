@@ -81,6 +81,7 @@ export class GameScene extends Phaser.Scene {
   private bossBar!: Phaser.GameObjects.Graphics;
   private hudTexts!: Record<string, Phaser.GameObjects.Text>;
   private overlay!: Phaser.GameObjects.Container;
+  private titleArt!: Phaser.GameObjects.Container;
   private overlayTitle!: Phaser.GameObjects.Text;
   private overlayBody!: Phaser.GameObjects.Text;
   private overlayHint!: Phaser.GameObjects.Text;
@@ -89,6 +90,32 @@ export class GameScene extends Phaser.Scene {
   private goSpr!: Phaser.GameObjects.Image;
   private bossName!: Phaser.GameObjects.Text;
   private sectionLayer!: Phaser.GameObjects.Container;
+  private foamStrips: Phaser.GameObjects.TileSprite[] = [];
+
+  private addEmbersSmoke(c: Phaser.GameObjects.Container, sec: SectionSpec): void {
+    // Rising embers.
+    for (let i = 0; i < 22; i++) {
+      const ex = sec.x0 + 60 + Math.random() * (sec.x1 - sec.x0 - 120);
+      const ember = this.add.image(ex, sec.yBot - 20 - Math.random() * 200, 'fx-ember')
+        .setScale(0.5 + Math.random() * 0.7).setAlpha(0.9);
+      c.add(ember);
+      this.tweens.add({
+        targets: ember, y: ember.y - 130 - Math.random() * 80, alpha: 0,
+        duration: 1800 + Math.random() * 1600, repeat: -1, delay: Math.random() * 2000,
+        onRepeat: () => { ember.y = sec.yBot - 20; ember.alpha = 0.9; },
+      });
+    }
+    // Low drifting smoke.
+    for (let i = 0; i < 4; i++) {
+      const smoke = this.add.image(sec.x0 + 200 + i * 350, sec.yTop - 60, 'fx-smoke')
+        .setScale(3 + (i % 2)).setAlpha(0.7);
+      c.add(smoke);
+      this.tweens.add({
+        targets: smoke, x: smoke.x + (i % 2 === 0 ? 90 : -90),
+        duration: 6000 + i * 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut',
+      });
+    }
+  }
   private mastWarn: Phaser.GameObjects.Image[] = [];
   private mastFall: Array<{ x: number; y: number; w: number; tick: number; spr: Phaser.GameObjects.Image }> = [];
 
@@ -137,6 +164,25 @@ export class GameScene extends Phaser.Scene {
   private buildOverlay(): void {
     this.overlay = this.add.container(0, 0).setScrollFactor(0).setDepth(2000).setVisible(false);
     const dim = this.add.rectangle(VIEW_W / 2, VIEW_H / 2, VIEW_W, VIEW_H, 0x000000, 0.72);
+    // Title art: night-fire sky, burning horizon, hero portrait (behind text).
+    this.titleArt = this.add.container(0, 0);
+    const sky = this.add.image(VIEW_W / 2, VIEW_H / 2, 'tex-sky').setDisplaySize(VIEW_W, VIEW_H);
+    this.titleArt.add(sky);
+    for (let m = 0; m < 3; m++) {
+      const hx = 180 + m * 300;
+      const glow = this.add.image(hx, 390, 'tex-glow').setDisplaySize(300, 150).setAlpha(0.85);
+      const shipHull = this.add.graphics();
+      shipHull.fillStyle(0x05070c, 1);
+      shipHull.fillRect(hx - 130, 400, 260, 30);
+      shipHull.fillRect(hx - 10, 350, 14, 52);
+      this.titleArt.add([glow, shipHull]);
+    }
+    const portrait = this.add.image(790, 355, frameKey('gy', 'idle0')).setScale(2.0).setAlpha(0.6);
+    this.titleArt.add(portrait);
+    const seal = this.add.text(835, 95, '赤壁', {
+      fontFamily: '"Noto Sans SC","Microsoft YaHei",serif', fontSize: '56px', color: '#c0392b',
+    }).setAlpha(0.85);
+    this.titleArt.add(seal);
     this.overlayTitle = this.add.text(VIEW_W / 2, 120, '', {
       fontFamily: '"Noto Sans SC","Microsoft YaHei",sans-serif', fontSize: '40px', color: '#ffd766',
     }).setOrigin(0.5);
@@ -146,7 +192,7 @@ export class GameScene extends Phaser.Scene {
     this.overlayHint = this.add.text(VIEW_W / 2, 500, '', {
       fontFamily: '"Noto Sans SC","Microsoft YaHei",sans-serif', fontSize: '15px', color: '#9ad1ff', align: 'center',
     }).setOrigin(0.5, 0);
-    this.overlay.add([dim, this.overlayTitle, this.overlayBody, this.overlayHint]);
+    this.overlay.add([dim, this.titleArt, this.overlayTitle, this.overlayBody, this.overlayHint]);
     this.banner = this.add.text(VIEW_W / 2, 150, '', {
       fontFamily: '"Noto Sans SC","Microsoft YaHei",sans-serif', fontSize: '34px', color: '#ffd766',
       stroke: '#000', strokeThickness: 5,
@@ -176,6 +222,7 @@ export class GameScene extends Phaser.Scene {
 
   private showReady(): void {
     this.ui = 'ready';
+    this.titleArt.setVisible(true);
     this.overlay.setVisible(true);
     this.overlayTitle.setText(this.mode === 'arcade' ? 'Ready · 出战' : `Ready · 谋 ${this.seed}`);
     this.overlayBody.setText(
@@ -213,7 +260,8 @@ export class GameScene extends Phaser.Scene {
   private enterSection(i: number): void {
     this.secIndex = i;
     const sec = this.sections[i];
-    // Clear old
+    // Clear old (kill looping backdrop tweens with their targets).
+    this.tweens.killAll();
     for (const f of this.foes) this.destroyFighterView(f);
     this.foes = [];
     for (const p of this.props) p.sprite.destroy();
@@ -266,21 +314,40 @@ export class GameScene extends Phaser.Scene {
   private buildSectionBackdrop(sec: SectionSpec): void {
     const c = this.add.container(0, 0).setDepth(-10);
     this.sectionLayer = c;
+    this.foamStrips = [];
     const w = sec.x1 - sec.x0;
-    // Water above and below deck
-    const water = this.add.graphics();
-    water.fillStyle(0x0d2136, 1);
-    water.fillRect(sec.x0, 0, w, sec.yTop - 60);
-    water.fillRect(sec.x0, sec.yBot + 40, w, VIEW_H - sec.yBot);
-    water.lineStyle(2, 0x2a4a63, 0.8);
-    for (let i = 0; i < 8; i++) {
-      const y = 30 + i * ((sec.yTop - 90) / 8);
-      water.lineBetween(sec.x0, y, sec.x1, y);
-      const y2 = sec.yBot + 60 + i * 8;
-      if (y2 < VIEW_H) water.lineBetween(sec.x0, y2, sec.x1, y2);
+    const burning = sec.id === 'burning' || sec.id === 'foredeck' || sec.id === 'command';
+    // Night river: deep gradient bands above and below the deck.
+    for (const [ry, rh] of [[0, sec.yTop - 60], [sec.yBot + 40, VIEW_H - sec.yBot]] as Array<[number, number]>) {
+      if (rh <= 0) continue;
+      const band = this.add.graphics();
+      band.fillGradientStyle(0x060b16, 0x060b16, 0x14283e, 0x14283e, 1);
+      band.fillRect(sec.x0, ry, w, rh);
+      c.add(band);
     }
-    c.add(water);
-    // Hull sides
+    // Drifting foam strips on the water.
+    for (let i = 0; i < 6; i++) {
+      const fy = i < 3 ? 24 + i * ((sec.yTop - 100) / 3) : sec.yBot + 58 + (i - 3) * 12;
+      if (fy > VIEW_H - 8) continue;
+      const foam = this.add.tileSprite(sec.x0 + w / 2, fy, w, 12, 'tex-foam').setAlpha(0.5);
+      c.add(foam);
+      this.foamStrips.push(foam);
+    }
+    // Distant burning ships on the horizon (kept below the HUD bar).
+    for (let m = 0; m < 4; m++) {
+      const hx = sec.x0 + 120 + m * ((w - 240) / 3);
+      const hull = this.add.graphics();
+      hull.fillStyle(0x0a0d14, 1);
+      hull.fillRect(hx - 110, 92, 220, 26);
+      hull.fillTriangle(hx - 110, 92, hx - 140, 102, hx - 110, 118);
+      hull.fillTriangle(hx + 110, 92, hx + 140, 102, hx + 110, 118);
+      hull.fillRect(hx - 8, 60, 12, 34); // far mast
+      c.add(hull);
+      const glow = this.add.image(hx, 88, 'tex-glow').setDisplaySize(220, 110).setAlpha(0.8);
+      this.tweens.add({ targets: glow, alpha: 0.55, duration: 700 + m * 130, yoyo: true, repeat: -1 });
+      c.add(glow);
+    }
+    // Hull sides with iron bands and rivets.
     const hull = this.add.graphics();
     hull.fillStyle(0x3a2415, 1);
     hull.fillRect(sec.x0, sec.yTop - 60, w, 44);
@@ -289,45 +356,75 @@ export class GameScene extends Phaser.Scene {
     for (let x = sec.x0; x < sec.x1; x += 90) {
       hull.lineBetween(x, sec.yTop - 60, x, sec.yTop - 16);
     }
+    hull.fillStyle(0x23262e, 1);
+    hull.fillRect(sec.x0, sec.yTop - 22, w, 6);
+    hull.fillStyle(0x8a8f9a, 0.5);
+    for (let x = sec.x0 + 20; x < sec.x1; x += 60) hull.fillCircle(x, sec.yTop - 19, 1.6);
     c.add(hull);
-    // Deck planks with per-section tint
+    // Deck planks with per-section tint, staggered butt joints, edge trim.
     const tints = [0x6b4a2c, 0x5e4028, 0x6b4a2c, 0x54371f, 0x64452a, 0x4a3220];
     const tint = tints[ARCADE_SECTIONS.findIndex((s) => s.id === sec.id)] ?? 0x6b4a2c;
     const deck = this.add.graphics();
     deck.fillStyle(tint, 1);
     deck.fillRect(sec.x0, sec.yTop - 16, w, sec.yBot - sec.yTop + 32);
-    deck.lineStyle(1, 0x000000, 0.25);
-    for (let y = sec.yTop - 16; y < sec.yBot + 16; y += 14) deck.lineBetween(sec.x0, y, sec.x1, y);
-    for (let x = sec.x0; x < sec.x1; x += 120) deck.lineBetween(x, sec.yTop - 16, x, sec.yBot + 16);
+    let row = 0;
+    for (let y = sec.yTop - 16; y < sec.yBot + 16; y += 14, row++) {
+      deck.lineStyle(1, 0x000000, 0.3);
+      deck.lineBetween(sec.x0, y, sec.x1, y);
+      const off = (row % 2) * 60;
+      for (let x = sec.x0 + off; x < sec.x1; x += 120) {
+        deck.lineStyle(1, 0x000000, 0.22);
+        deck.lineBetween(x, y, x, Math.min(y + 14, sec.yBot + 16));
+      }
+      // Plank highlight.
+      deck.lineStyle(1, 0xffffff, 0.05);
+      deck.lineBetween(sec.x0, y + 2, sec.x1, y + 2);
+    }
+    deck.lineStyle(3, 0xd8a93c, 0.5);
+    deck.lineBetween(sec.x0, sec.yTop - 16, sec.x1, sec.yTop - 16);
+    deck.lineBetween(sec.x0, sec.yBot + 16, sec.x1, sec.yBot + 16);
     c.add(deck);
-    // Lane depth markers
-    const lane = this.add.graphics();
-    lane.lineStyle(1, 0xffffff, 0.12);
-    lane.lineBetween(sec.x0, sec.yTop, sec.x1, sec.yTop);
-    lane.lineBetween(sec.x0, sec.yBot, sec.x1, sec.yBot);
-    c.add(lane);
-    // Masts + banners + fire glow
+    // Warm fire-light wash over burning decks.
+    if (burning) {
+      const wash = this.add.image(sec.x0 + w / 2, (sec.yTop + sec.yBot) / 2, 'tex-glow')
+        .setDisplaySize(w * 0.9, 340).setAlpha(0.5);
+      c.add(wash);
+    }
+    // Masts with rigging + banners + fire glow
     const idx = ARCADE_SECTIONS.findIndex((s) => s.id === sec.id);
     for (let m = 0; m < 3; m++) {
       const mx = sec.x0 + 250 + m * ((w - 500) / 2) + (idx * 37) % 120;
       const pole = this.add.graphics();
-      pole.fillStyle(0x4a3018, 1);
+      pole.fillStyle(0x2a1c0e, 1);
       pole.fillRect(mx, 60, 16, sec.yTop - 110);
+      pole.fillStyle(0x4a3018, 1);
+      pole.fillRect(mx + 2, 60, 8, sec.yTop - 110);
+      pole.lineStyle(1, 0x000000, 0.4);
+      for (let ry = 80; ry < sec.yTop - 110; ry += 26) pole.lineBetween(mx, ry, mx + 16, ry);
       c.add(pole);
+      // Rigging lines to the hull.
+      const rig = this.add.graphics();
+      rig.lineStyle(1, 0x1a120a, 0.8);
+      rig.lineBetween(mx + 8, 70, mx - 120, sec.yTop - 16);
+      rig.lineBetween(mx + 8, 70, mx + 120, sec.yTop - 16);
+      c.add(rig);
       const flagColor = sec.id === 'command' ? 0x8c1f28 : 0xa8341f;
       const flag = this.add.graphics();
       flag.fillStyle(flagColor, 1);
       flag.fillTriangle(mx + 16, 66, mx + 90, 78, mx + 16, 92);
+      flag.lineStyle(1, 0x000000, 0.5);
+      flag.strokeTriangle(mx + 16, 66, mx + 90, 78, mx + 16, 92);
       c.add(flag);
     }
     // Burning glow on later decks
-    if (sec.id === 'burning' || sec.id === 'foredeck' || sec.id === 'command') {
+    if (burning) {
       for (let m = 0; m < 5; m++) {
         const fx = sec.x0 + 150 + m * ((w - 300) / 4);
         const fire = this.add.image(fx, sec.yBot + 8, 'fx-fire').setScale(2.2).setAlpha(0.8);
         this.tweens.add({ targets: fire, alpha: 0.5, scale: 2.6, duration: 400 + m * 60, yoyo: true, repeat: -1 });
         c.add(fire);
       }
+      this.addEmbersSmoke(c, sec);
     }
     // Props
     let pid = 1;
@@ -515,6 +612,7 @@ export class GameScene extends Phaser.Scene {
 
   private showPause(): void {
     this.overlay.setVisible(true);
+    this.titleArt.setVisible(false);
     this.overlayTitle.setText('Paused · 暂停');
     this.overlayBody.setText(
       'WASD / Arrows — move    Double-tap ←/→ — dash\n' +
@@ -1523,6 +1621,7 @@ export class GameScene extends Phaser.Scene {
     audio.gameOver();
     audio.setMusicOff();
     this.overlay.setVisible(true);
+    this.titleArt.setVisible(false);
     this.overlayTitle.setText('Defeated · 败北');
     const cp = this.checkpoint;
     this.overlayBody.setText(
@@ -1586,6 +1685,7 @@ export class GameScene extends Phaser.Scene {
     const medalLine = (ok: boolean | null, name: string) =>
       `${ok ? '◆' : '◇'} ${name}`;
     this.overlay.setVisible(true);
+    this.titleArt.setVisible(false);
     this.overlayTitle.setText('Victory · 凯旋');
     this.overlayBody.setText(
       `Yu Jin has fallen. The fleet burns. 胜!\n` +
@@ -1633,6 +1733,7 @@ export class GameScene extends Phaser.Scene {
     }
     // Camera follows player, clamped to section.
     const sec = this.sections[this.secIndex];
+    for (const foam of this.foamStrips) foam.tilePositionX -= 0.35;
     if (this.player) {
       const cx = Math.max(sec.x0 + VIEW_W / 2 - 100, Math.min(sec.x1 - VIEW_W / 2 + 100, this.player.x + 80 * this.facing));
       this.cameras.main.centerOn(cx, VIEW_H / 2);
