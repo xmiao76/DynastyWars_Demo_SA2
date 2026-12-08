@@ -200,6 +200,18 @@ describe('state recovery: hit and wake must exit (issue #6 stuck soldiers)', () 
     expect(v.heldBy).toBeNull();
     expect(p.holdTarget).toBeNull();
   });
+  it('corpse timers keep counting after death so the scene can fade and remove it', () => {
+    const v = new Fighter('sword', 50, 0);
+    const events: SimEvent[] = [];
+    v.takeHit(999, 100, 0, false, 0, events);
+    expect(v.dead).toBe(true);
+    expect(v.state).toBe('dead');
+    expect(v.flash).toBeGreaterThan(0);
+    for (let i = 0; i < 10; i++) v.tickTimers();
+    expect(v.t).toBe(10); // ticks since death (corpse linger/fade basis)
+    expect(v.flash).toBe(0); // hit tint decays instead of freezing red
+    expect(v.state).toBe('dead'); // timers never revive a corpse
+  });
 });
 
 describe('remix formations', () => {

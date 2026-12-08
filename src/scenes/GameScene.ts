@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import { audio } from '../audio/audio';
 import { ensureSprites, frameKey } from '../art/sprites';
 import { loadVideoAtlas } from '../art/videoAtlas';
-import { loadEmberSprites } from '../art/emberSprites';
+import { emberSpritesActive, loadEmberSprites } from '../art/emberSprites';
 import { CHAIN_ORDER, CLEAVE_HP_COST, ENEMY_BODY, PLAYER_MOVES, type PlayerMoveId } from '../sim/attacks';
 import { bossChain, bossRegisterHit, freshBossFlags, updateEnemyAI, type AIContext, type BossFlags } from '../sim/ai';
 import { ARCADE_SECTIONS, countOpponents, sectionsForRun, type PropSpec, type SectionSpec } from '../sim/encounters';
@@ -24,10 +24,13 @@ const VIEW_W = 960;
 const VIEW_H = 540;
 
 /** Extra downward offset for lying (down/dead/thrown) sprites, per kind.
- *  The baked lying cells rest their bounding box on the ground line, but the
- *  body's bulk (back/torso) ends well above the box bottom, so corpses
- *  visually hover over their shadows. Dropping by roughly that gap grounds
- *  the body on its shadow (weapon/feet tips may dip a few px into the deck). */
+ *  The baked ember lying cells are mid-fall poses whose body mass sits
+ *  above the feet baseline (measured gaps ~12-31 game px by kind), so at
+ *  z=0 they read as hovering over their shadow. Dropping by roughly that
+ *  gap grounds the body on its shadow (weapon/feet tips may dip a few px
+ *  into the deck). Ember-only: the procedural lying pose already rests on
+ *  the ground line. (Conflict resolution with PR #9, which measured the
+ *  same gaps and gated its drop the same way.) */
 const LYING_DROP_PX: Record<Fighter['kind'], number> = {
   player: 20, sword: 12, spear: 12, archer: 12, brute: 10, boss: 24,
 };
@@ -1804,12 +1807,16 @@ export class GameScene extends Phaser.Scene {
       if (!spr || !sh) continue;
       spr.setTexture(this.frameFor(f));
       spr.setFlipX(f.facing < 0);
+      // Lying poses (incl. corpses) rest their bulk above the ground line
+      // on the ember strip; drop them onto their shadow. Ember-only (see
+      // LYING_DROP_PX). Corpse fade/removal is sim-driven via deadTicks
+      // (sweep in simTick), so defeated soldiers actually disappear
+      // instead of floating in their fall pose for the whole section.
       const lying = f.state === 'down' || f.state === 'dead' || f.state === 'thrown';
-      spr.setPosition(f.x, f.y - 60 - f.z + (lying ? LYING_DROP_PX[f.kind] : 0));
+      const poseDrop = lying && emberSpritesActive() ? LYING_DROP_PX[f.kind] : 0;
+      spr.setPosition(f.x, f.y - 60 - f.z + poseDrop);
       let alpha = f.invuln > 0 && f.alive && this.tick % 8 < 4 ? 0.5 : 1;
       if (!f.alive && !f.isPlayer && f.kind !== 'boss') {
-        // Fade enemy corpses out over the last CORPSE_FADE_TICKS of their
-        // linger; the sweep in simTick removes them when fully faded.
         const remain = CORPSE_LINGER_TICKS + CORPSE_FADE_TICKS - f.deadTicks;
         alpha = Math.max(0, Math.min(1, remain / CORPSE_FADE_TICKS));
       }
