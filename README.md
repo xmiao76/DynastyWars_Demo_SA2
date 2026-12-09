@@ -9,6 +9,13 @@ command deck. Victory opens results with **Retry Arcade**, **Play Remix**, or
 Built with TypeScript + Vite + Phaser. No backend, no accounts, no runtime AI
 calls. All art ships with the game; all sound is synthesized at runtime.
 
+> **Live demo:** <https://dynasty-wars-demo-sa2.pages.dev/>
+
+> [!IMPORTANT]
+> This is an experimental project developed with DeepSeek SuperAgent using
+> the affordable model Muse-Ember-1.1. Note that the result is not as good as
+> that of the relatively expensive model, Muse-Wonder-full-1.0-contributor.
+
 ## Play
 
 ```sh
